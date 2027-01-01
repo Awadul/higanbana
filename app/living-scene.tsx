@@ -1,0 +1,189 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { makeSilk } from "./silk";
+import { spiderLily } from "./spider-lily";
+import { makeVeil } from "./veil";
+import { meadow, loosePetals } from "./meadow";
+
+const { smoothstep, lerp } = THREE.MathUtils;
+
+function createScene(host: HTMLDivElement, paused: { current: boolean }) {
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
+  } catch {
+    return;
+  }
+  const main = host.closest("main")!;
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 80);
+  camera.position.z = 15;
+  scene.add(new THREE.HemisphereLight(0xfff5e6, 0x846d75, 1.5));
+  const key = new THREE.DirectionalLight(0xfff0de, 2.05);
+  key.position.set(-2, 5, 4);
+  const rim = new THREE.DirectionalLight(0xffdfd3, 1.8);
+  rim.position.set(1, 4, -3);
+  scene.add(key, rim);
+  let texturesReady = 0;
+  const texture = (file: string) => {
+    const t = new THREE.TextureLoader().load(file, () => { texturesReady++; });
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const weave = texture("/silk.png");
+  const petal = texture("/petal.png");
+  const silk = makeSilk(weave);
+  const veil = makeVeil();
+  const field = meadow();
+  const leaves = loosePetals(petal);
+  scene.add(silk.mesh, veil.mesh, field.mesh, leaves.mesh);
+  const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
+  lilies.forEach(({ group }) => scene.add(group));
+
+  let width = 10, narrow = false, time = 0, last = 0, frame = 0, lost = false, dirty = true;
+  const resize = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    width = 10 * w / h;
+    narrow = width < 7 || (w <= 700 && width < 10);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6, 2200 / Math.max(w, h)));
+    renderer.setSize(w, h, false);
+    camera.right = width / 2;
+    camera.left = -width / 2;
+    camera.updateProjectionMatrix();
+    dirty = true;
+  };
+  const observer = new ResizeObserver(resize);
+  let cursor = .5, gust = 0;
+  const breeze = (event: PointerEvent) => {
+    if (paused.current) return;
+    cursor = (event.clientX / window.innerWidth + .17) / 1.34;
+    gust = THREE.MathUtils.clamp(gust + (event.movementX - event.movementY) * .044, -4, 4);
+  };
+  window.addEventListener("pointermove", breeze, { passive: true });
+  observer.observe(host);
+  resize();
+  let first = true, lastProgress = -1;
+  function draw(now: number) {
+    frame = requestAnimationFrame(draw);
+    const p = Number.parseFloat(main.style.getPropertyValue("--journey")) || 0;
+    if (texturesReady < 2 || lost || document.hidden || (paused.current && !dirty && p === lastProgress)) { last = now; return; }
+    if (!dirty && now - last < 1000 / 48) return;
+    const dt = paused.current ? 0 : Math.min(.05, (now - (last || now)) / 1000);
+    time += dt;
+    last = now;
+
+    const gather = smoothstep(p, .035, .21);
+    const sweep = smoothstep(p, .235, .392);
+    const approach = smoothstep(p, .348, .506);
+    const retreat = smoothstep(p, .515, .64);
+    const river = smoothstep(p, .626, .77);
+    const returnHome = smoothstep(p, .83, 1);
+    const macro = approach * (1 - retreat);
+
+    if (lastProgress >= 0 && dt) {
+      gust = THREE.MathUtils.clamp(gust * Math.exp(-4 * dt) + (p-lastProgress)*32, -4, 4);
+    }
+    silk.animate(dt, p, width, narrow, cursor, gust);
+    veil.animate(time, p, width, narrow);
+    const fieldView = smoothstep(p, .51, .625) * (1 - river);
+    silk.mesh.position.y = -2.45 * fieldView;
+    veil.mesh.position.y = -3.15 * fieldView;
+    field.animate(time, p, width, narrow);
+    leaves.animate(time, p, width, narrow);
+    rim.intensity = 1.8 + macro * 1.15 + .7 * returnHome;
+    key.position.x = -2 + 3 * approach - 4 * retreat;
+    // The opening stem drifts under the veil. The smaller bud behind it
+    // becomes the macro subject, then recedes into the flowering bank.
+    const [opening, bud] = lilies;
+    const heroX = narrow ? .87 + gather * .23 : .815 - .066 * gather;
+    const heroY = narrow ? .818 - .086 * gather : .875 - .072 * gather;
+    opening.group.visible = sweep < 1;
+    if (opening.group.visible) {
+      opening.group.position.set((heroX + .19 * sweep - .5) * width, (.5 - heroY - .58 * sweep) * 10, 2);
+      opening.group.scale.setScalar(narrow ? Math.min(width, 6) * .126 : Math.min(width * .073, 1.16));
+      opening.animate(.48 + .42 * gather, time, .15 * gather);
+    }
+    const tablet = !narrow && width < 12.5;
+    const closeX = narrow ? .695 : tablet ? .813 : .761;
+    const closeY = narrow ? .306 : .605;
+    const moveUp = smoothstep(p, .317, .462);
+    const moveIn = smoothstep(p, .407, .505);
+    const moveOut = smoothstep(p, .515, .575);
+    const moveDown = smoothstep(p, .548, .656);
+    const reappear = smoothstep(p, .865, .97);
+    const budX = narrow
+      ? 1.24 - (1.24 - closeX) * moveIn + .405 * moveOut - .405 * reappear
+      : .635 + (closeX - .635) * approach + .059 * retreat + .21 * river - .27 * returnHome + (tablet ? .156 * (1 - approach) : 0);
+    const budY = narrow
+      ? 1.22 - (1.22 - closeY) * moveUp + .83 * moveDown - .83 * smoothstep(p, .777, .903)
+      : .971 - (.971 - closeY) * approach + .204 * retreat + .571 * river - .755 * returnHome;
+    const mobileSize = Math.min(width, 5.85) * (.123 + .064 * macro + .021 * returnHome);
+    const desktopSize = Math.min(width * (tablet ? .069 : .077), 1.35)
+      * (.47 + 1.20 * macro + .426 * retreat - .38 * river + .79 * returnHome);
+    bud.group.position.set((budX - .5) * width, (.5 - budY) * 10, 1.66 + 1.84 * macro);
+    bud.group.scale.setScalar(narrow ? mobileSize : desktopSize);
+    const open = smoothstep(p, .345, .512);
+    const bloom = lerp(.245, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(p, .845, 1);
+    bud.animate(bloom, time, -.24 + .86 * approach + .42 * retreat - 1.16 * returnHome);
+    renderer.render(scene, camera);
+    lastProgress = p;
+    dirty = false;
+    if (first) { host.classList.add("is-ready"); first = false; }
+  }
+  const contextLost = (event: Event) => { event.preventDefault(); lost = true; host.classList.remove("is-ready"); };
+  const contextRestored = () => { lost = false; dirty = true; first = true; };
+  renderer.domElement.addEventListener("webglcontextlost", contextLost);
+  renderer.domElement.addEventListener("webglcontextrestored", contextRestored);
+  frame = requestAnimationFrame(draw);
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    window.removeEventListener("pointermove", breeze);
+    renderer.domElement.removeEventListener("webglcontextlost", contextLost);
+    renderer.domElement.removeEventListener("webglcontextrestored", contextRestored);
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      object.geometry.dispose();
+      object.material.dispose();
+    });
+    weave.dispose();
+    petal.dispose();
+    renderer.dispose();
+    renderer.domElement.remove();
+    host.classList.remove("is-ready");
+  };
+}
+
+export default function LivingScene({ paused }: { paused: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(paused);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+
+  useEffect(() => {
+    const container = host.current;
+    if (!container) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let cleanup: (() => void) | undefined;
+    const update = () => {
+      cleanup?.();
+      cleanup = preference.matches ? undefined : createScene(container, pausedRef);
+    };
+    preference.addEventListener("change", update);
+    update();
+    return () => {
+      preference.removeEventListener("change", update);
+      cleanup?.();
+    };
+  }, []);
+  return <div ref={host} className="living-scene" aria-hidden="true" />;
+}
+
+
+
+
+

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 734 1068">
+<defs>
+ <linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+ <stop offset=".48"/><stop offset=".88" stop-opacity="0"/>
+ </linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>
+<g fill="url(#fade)" filter="url(#soft)">
+ <path d="M215 281 Q202 227 247 201 Q276 190 300 222 Q327 252 369 251 Q397 262 465 260 Q414 277 381 269 Q487 310 565 254 Q517 311 416 294 Q535 372 634 274 Q550 406 402 310 Q457 393 508 404 Q554 415 609 389 Q566 448 464 442 Q472 542 623 688 Q507 638 491 626 L576 901 L55 904 Q130 767 192 669 Q255 600 257 523 Q259 499 250 470 L222 490 L213 533 L188 530 Q182 481 238 462 Q284 429 272 371 L276 334 L292 311 L280 286 L268 300Z"/>
+</g></svg>
