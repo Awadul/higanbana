@@ -130,7 +130,6 @@ html:has(dialog[open]) { overflow: hidden }
   .track div { width: 105px }
   .living-scene {
     background-size: 64vw auto; background-position: right -20vw bottom -24vw;
-    mask-image: linear-gradient(90deg, transparent 63%, #000 84%), linear-gradient(#000 38%, transparent 52%, transparent 75%, #000 88%);
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -169,9 +168,6 @@ html:has(dialog[open]) { overflow: hidden }
 .fog { opacity:.24; inset:18% -30% 6%; background:radial-gradient(ellipse 41% 12% at 57% 46%,#f4ebe9a1,transparent),radial-gradient(ellipse 33% 7% at 70% 59%,#ecdeccad,transparent); animation:drift 18s ease-in-out infinite alternate }
 @keyframes drift { from { transform:translate(-9%,3%) } to { transform:translate(13%,-5%) } }
 .world[data-paused=true] .fog { animation-play-state:paused }
-.after-dark { color:#fff5e7; --red:#ff9281 }
-.after-dark header::before { background:linear-gradient(#0e0a12a1,transparent) }
-.after-dark .brand img { filter:brightness(1.8) }
 .chapters { color:inherit }
 .controls { position:fixed; z-index:4; bottom:var(--edge); right:var(--gutter); display:flex; align-items:center; flex-direction:row-reverse; gap:5px; color:#fffaf0; filter:drop-shadow(0 1px 5px #0009) }
 .controls button { position:static; height:44px; width:44px; align-items:center; justify-content:center }
@@ -190,7 +186,6 @@ dialog { overflow-x:hidden }
 dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; position:relative }
 dialog a:hover { padding-left:6px }
 .world[data-cinema=true] ~ :is(header,.track,.act),.world[data-cinema=true] ~ .controls button:not(.cinema) { visibility:hidden }
-.world[data-cinema=true] .living-scene { mask-image:none }
 .world[data-cinema=true] ~ .controls .cinema { opacity:.63 }
 @media (max-width:700px) {
   .track { gap:8px; height:44px }
@@ -200,15 +195,11 @@ dialog a:hover { padding-left:6px }
   .controls { gap:0 }
   .sun { width:25vw; top:7% }
   .river { top:41%; height:59% }
-  .after-dark .night { background:linear-gradient(#24151baa,#100c12 65%) }
   .chapter { letter-spacing:.13em }
 }
 @media (prefers-reduced-motion:reduce) {
   .fog,.sound[aria-pressed=true] i { animation:none }
   .controls .playback { display:none }
-  .after-dark { color:var(--ink); --red:#a42119 }
-  .after-dark header::before { background:none }
-  .after-dark .brand img { filter:none }
   .living-scene { background:none }
 }
 
@@ -216,7 +207,6 @@ dialog a:hover { padding-left:6px }
 .crossing .portrait { mask-image:none }
 .dial { --hour:206deg }
 .short { transform:rotate(var(--hour)) }
-.meadow .living-scene { mask-image:none }
 .river { mask-image:radial-gradient(ellipse 52% 82% at 67% 30%, black 15%, transparent 85%), linear-gradient(transparent,black 16%); mask-composite:intersect }
 .dialog-clock { position:absolute; width:80%; top:13%; right:-39%; color:#912d22; opacity:.2; pointer-events:none; transform:rotate(calc(var(--read)*320deg)); transition:transform 1s }
 dialog nav::before { display:none }
@@ -239,4 +229,29 @@ dialog nav::before { display:none }
 @media (prefers-reduced-motion:reduce) {
   .hair,.ash,.river { display:none }
   .dialog-clock { transition:none }
+}
+
+main {
+  overflow:clip;
+  --dark:0;
+  --pass:0;
+  --red:color-mix(in srgb,#a42119,#ff9281 calc(var(--dark)*100%));
+  color:color-mix(in srgb,var(--ink),#fff5e7 calc(var(--dark)*100%));
+}
+.brand img { filter:brightness(calc(1 + .8 * var(--dark))) }
+header::before { opacity:calc(1 - var(--dark)) }
+header::after {
+  content:""; position:absolute; z-index:-1; inset:-150% calc(-1 * var(--gutter)) -130%;
+  background:linear-gradient(#0e0a12cf,transparent);
+  opacity:var(--dark);
+}
+header { opacity:calc(1 - var(--pass)) }
+header:hover, header:focus-within { opacity:1 }
+.act { transform-origin:30% 50% }
+.portrait img { mask-image:linear-gradient(transparent .65%,black 1.1%) }
+@media (max-width:700px) {
+  .night { background:linear-gradient(#24151baa,#100c12 65%) }
+  .world[data-cinema=false] .living-scene {
+    mask-image:radial-gradient(ellipse 96% 28% at 2% 68%,rgb(0 0 0 / var(--pass)) 66%,black 89%);
+  }
 }

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
+import { makePassage } from "./passage";
 import { meadow, loosePetals } from "./meadow";
 
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -37,9 +38,10 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const petal = texture("/petal.png");
   const silk = makeSilk(weave);
   const veil = makeVeil();
+  const passage = makePassage();
   const field = meadow();
   const leaves = loosePetals(petal);
-  scene.add(silk.mesh, veil.mesh, field.mesh, leaves.mesh);
+  scene.add(silk.mesh, veil.mesh, field.mesh, leaves.mesh, passage.mesh);
   const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
   lilies.forEach(({ group }) => scene.add(group));
 
@@ -71,7 +73,9 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     frame = requestAnimationFrame(draw);
     const p = Number.parseFloat(main.style.getPropertyValue("--journey")) || 0;
     if (texturesReady < 2 || lost || document.hidden || (paused.current && !dirty && p === lastProgress)) { last = now; return; }
-    if (!dirty && now - last < 1000 / 48) return;
+    // Keep the silk in the same animation frame as scroll-driven text.
+    // Once the camera rests, only the wind needs to keep rendering.
+    if (!dirty && p === lastProgress && now - last < 1000 / 48) return;
     const dt = paused.current ? 0 : Math.min(.05, (now - (last || now)) / 1000);
     time += dt;
     last = now;
@@ -89,6 +93,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     }
     silk.animate(dt, p, width, narrow, cursor, gust);
     veil.animate(time, p, width, narrow);
+    passage.animate(time, p, width, gust);
     const fieldView = smoothstep(p, .51, .625) * (1 - river);
     silk.mesh.position.y = -2.45 * fieldView;
     veil.mesh.position.y = -3.15 * fieldView;
@@ -182,8 +187,3 @@ export default function LivingScene({ paused }: { paused: boolean }) {
   }, []);
   return <div ref={host} className="living-scene" aria-hidden="true" />;
 }
-
-
-
-
-

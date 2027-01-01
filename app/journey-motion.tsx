@@ -5,24 +5,19 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { cameraAt, smooth } from "./camera";
 import LivingScene from "./living-scene";
 import { Clock, River, wind } from "./atmosphere";
 import { chapters, number } from "./chapters";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-// Each row is a camera stop. The same portrait and valley persist throughout.
-const shots = [
-  // portrait scale, x, y, image opacity, valley scale, y, haze, night, reflection, clock angle
-  [1,0,0,1,1.22,0,1,0,0,0],
-  [1.32,5,4,1,1.31,-2,.93,0,0,108],
-  [1.14,10,-3,.86,1.17,-5,.56,.14,0,420],
-  [1.87,14,-28,.48,1.25,-8,.14,.94,0,690],
-  [2.26,27,-43,.08,1.45,-11,.12,.87,0,730],
-  [1.48,18,-15,.025,1.15,-7,.16,.68,0,790],
-  [.76,5,0,0,1.03,-9,.15,.06,.94,850],
-  [.38,6,5,.96,1,-11,.33,0,.65,955],
-  [.86,1,3,0,1.07,-12,.74,0,0,14],
+// Lighting changes converge behind the passing silk.
+const light = [
+  // portrait, haze, night, reflection
+  [1,1,0,0], [1,.93,0,0], [.86,.56,.14,0],
+  [.48,.14,.94,0], [.08,.12,.87,0], [0,.16,.68,0],
+  [0,.15,.06,.94], [.96,.33,0,.65], [0,.74,0,0],
 ];
 
 export default function JourneyMotion() {
@@ -55,23 +50,24 @@ export default function JourneyMotion() {
     const world = stage.current!;
     const main = world.closest("main")!;
     const acts = Array.from(main.querySelectorAll<HTMLElement>(".act"));
+    const portrait = world.querySelector<HTMLElement>(".portrait")!;
+    const valley = world.querySelector<HTMLElement>(".valley")!;
+    const dial = world.querySelector<HTMLElement>(".dial")!;
     const media = gsap.matchMedia();
     const last = acts.length-1;
     media.add({reduce:"(prefers-reduced-motion: reduce)",all:"all"}, context=>{
       const reduced = context.conditions?.reduce;
       const tl = gsap.timeline({paused:true,defaults:{duration:1,ease:"sine.inOut"}});
-      shots.forEach(([scale,xPercent,yPercent,opacity,zoom,pan,haze,night,reflection,angle],i)=>{
+      light.forEach(([opacity,haze,night,reflection],i)=>{
         if (!i) return;
         const at=i-1;
-        tl.to(".portrait",{scale,xPercent,yPercent},at)
-          .to(".portrait img",{opacity},at)
+        tl.to(".portrait img",{opacity},at)
           .to(".hair",{opacity:i<3 ? .8 : 0},at)
           .to(".ash",{opacity:i===7 ? 1 : 0},at)
-          .to(".valley",{scale:zoom,yPercent:pan},at)
           .to(".haze",{opacity:haze},at)
           .to(".night",{opacity:night},at)
           .to(".river",{opacity:reflection},at)
-          .to(".dial",{"--angle":angle+"deg","--hour":(i===8 ? 90 : 206+angle/12)+"deg",opacity:[1,1,.95,.48,.1,0,0,0,.82][i]},at)
+          .to(".dial",{opacity:[1,1,.95,.48,.1,0,0,0,.82][i]},at)
           .to(".dial svg",{opacity:[.12,.34,.48,.7,.5,0,0,0,.88][i]},at)
           .to(".numbers",{opacity:i===8?1:0},at)
           .to(".mist",{opacity:[1,1,.96,.04,.05,.12,.88,1,1][i]},at)
@@ -79,38 +75,63 @@ export default function JourneyMotion() {
           .to(".sun",{opacity:[0,0,.74,.05,0,.62,.9,.57,0][i],yPercent:i*14},at);
       });
       const cursor = {value:0};
+      let offsets = acts.map(a=>a.offsetTop);
+      let scrollY = window.scrollY;
+      let active = -1;
       function paint() {
         const p = cursor.value;
         const chapter = Math.round(p);
         main.style.setProperty("--read",String(p/last));
         main.style.setProperty("--journey",String(p/last));
-        main.classList.toggle("after-dark",!reduced && p>2.48 && p<5.43);
-        world.classList.toggle("crossing",!reduced && p>=6);
-        world.classList.toggle("meadow",!reduced && p>4.5 && p<6);
-        setCurrent(chapter);
-        if (!reduced) {
-          tl.time(p);
-          acts.forEach((act,i)=>{
-            const delta=i-p;
-            act.style.opacity = String(gsap.utils.clamp(0,1,(.68-Math.abs(delta))*2.45));
-          });
-        }
+        if (chapter !== active) { setCurrent(chapter); active = chapter; }
+        if (reduced) return;
+        const {scale,x,y,roll,zoom,pan,tilt,angle} = cameraAt(p);
+        const phase = p - Math.floor(p);
+        const pass = smooth(.21,.41,Math.min(phase,1-phase));
+        const dark = smooth(2.31,2.67,p)*(1-smooth(5.31,5.67,p));
+        main.style.setProperty("--dark",String(dark));
+        main.style.setProperty("--pass",String(pass));
+        // Change masks only while the figure is entirely out of view.
+        world.classList.toggle("crossing", p>=5.6);
+        portrait.style.transform = "translate3d("+x+"%,"+y+"%,0) rotate("+roll+"deg) scale("+scale+")";
+        valley.style.transform = "translate3d("+pan+"%,"+tilt+"%,0) scale("+zoom+")";
+        dial.style.setProperty("--angle",angle+"deg");
+        const hour = 206+angle/12;
+        dial.style.setProperty("--hour",(hour+(90-hour)*smooth(7,8,p))+"deg");
+        tl.time(Math.floor(p)+smooth(.08,.92,phase));
+        acts.forEach((act,i)=>{
+          const delta = i-p;
+          const opacity = 1-smooth(.16,.47,Math.abs(delta));
+          act.style.opacity = String(opacity);
+          act.style.pointerEvents = opacity < .1 ? "none" : "";
+          // Let the foreground pass between lines of text. Counter the
+          // document scroll so the incoming title rides the trailing fold.
+          if (opacity > 0) {
+            const lift = scrollY - offsets[i];
+            act.style.transform = "translate3d("+(delta*3)+"vw,calc("+lift+"px + "+(delta*14)+"svh),0)";
+          } else act.style.transform = "";
+        });
       }
       const move = gsap.quickTo(cursor,"value",{duration:.36,ease:"power2.out",onUpdate:paint});
       function update(scroll:number,instant=false) {
-        const i = Math.max(0,acts.findLastIndex(a=>a.offsetTop<=scroll));
-        const start = acts[i].offsetTop;
-        const p = i===last ? last : i+Math.max(0,(scroll-start)/(acts[i+1].offsetTop-start));
-        if (instant || reduced) {cursor.value=p;paint();}
+        scrollY = scroll;
+        const i = Math.max(0,offsets.findLastIndex(top=>top<=scroll));
+        const start = offsets[i];
+        const p = i===last ? last : i+Math.max(0,(scroll-start)/(offsets[i+1]-start));
+        if (instant || reduced) {move.tween.pause();cursor.value=p;paint();}
         else move(p);
       }
       ScrollTrigger.create({trigger:main,start:"top top",end:"bottom bottom",
-        onUpdate:self=>update(self.scroll()),onRefresh:self=>update(self.scroll(),true)});
+        onUpdate:self=>update(self.scroll()),onRefresh:self=>{offsets=acts.map(a=>a.offsetTop);update(self.scroll(),true);}});
       update(window.scrollY,true);
       return ()=>{
-        acts.forEach(a=>a.style.removeProperty("opacity"));
-        main.classList.remove("after-dark");
-        world.classList.remove("crossing","meadow");
+        acts.forEach(a=>{a.style.opacity="";a.style.transform="";a.style.pointerEvents="";});
+        main.style.removeProperty("--dark");
+        main.style.removeProperty("--pass");
+        portrait.style.transform = valley.style.transform = "";
+        dial.style.removeProperty("--angle");
+        dial.style.removeProperty("--hour");
+        world.classList.remove("crossing");
       };
     });
     return ()=>media.revert();
