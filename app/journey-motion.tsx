@@ -8,6 +8,7 @@ import "lenis/dist/lenis.css";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { arc, cameraAt, smooth, waterPoint } from "./camera";
+import SilkCursor from "./silk-cursor";
 import LivingScene from "./living-scene";
 import { Clock, River, wind } from "./atmosphere";
 import { chapters, number } from "./chapters";
@@ -153,6 +154,35 @@ export default function JourneyMotion() {
       main.addEventListener("click",navigate);
       if (dialog.open) openMenu();
       let offsets = acts.map(a=>a.offsetTop);
+      // Map the nine marks to the measured chapter positions, including
+      // chapters taller than the viewport. Dragging bypasses wheel inertia.
+      const rail = main.querySelector<HTMLElement>(".track div")!;
+      let startY = 0, dragged = false;
+      function grab(e:PointerEvent) {
+        if (!lenis || e.button !== 0 || e.pointerType !== "mouse" || rail.clientHeight <= 48) return;
+        startY = e.clientY;
+        dragged = false;
+        (e.target as Element).setPointerCapture(e.pointerId);
+      }
+      function scrub(e:PointerEvent) {
+        if (!(e.target as Element).hasPointerCapture(e.pointerId) || !lenis) return;
+        if (!dragged && Math.abs(e.clientY-startY)<3) return;
+        dragged = true;
+        rail.classList.add("scrubbing");
+        const rect = rail.getBoundingClientRect();
+        const pos = last * Math.max(0, Math.min(1, (e.clientY-rect.top)/rect.height));
+        const i = Math.min(last-1,Math.floor(pos));
+        lenis.scrollTo(offsets[i]+(offsets[i+1]-offsets[i])*(pos-i),{immediate:true});
+      }
+      function release() { rail.classList.remove("scrubbing"); }
+      function suppressClick(e:MouseEvent) {
+        if (dragged && e.detail) e.preventDefault();
+        dragged = false;
+      }
+      rail.addEventListener("pointerdown",grab);
+      rail.addEventListener("pointermove",scrub);
+      rail.addEventListener("lostpointercapture",release);
+      rail.addEventListener("click",suppressClick);
       function measure(){
         const w = world.clientWidth, h = world.clientHeight;
         const pw = portrait.offsetWidth, ph = portrait.offsetHeight;
@@ -233,6 +263,7 @@ export default function JourneyMotion() {
         acts.forEach((act,i)=>{
           const delta = i-p;
           const opacity = 1-smooth(.16,.47,Math.abs(delta));
+          act.inert = opacity < .1;
           act.style.opacity = String(opacity);
           act.style.pointerEvents = opacity < .1 ? "none" : "";
           // Keep the anchors in document flow. Only move their fixed titles.
@@ -250,6 +281,11 @@ export default function JourneyMotion() {
         onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll());}});
       update(window.scrollY);
       return ()=>{
+        rail.removeEventListener("pointerdown",grab);
+        rail.removeEventListener("pointermove",scrub);
+        rail.removeEventListener("lostpointercapture",release);
+        rail.removeEventListener("click",suppressClick);
+        release();
         trigger.removeEventListener("click",openMenu);
         closeButton.removeEventListener("click",closeMenu);
         dialog.removeEventListener("cancel",cancelMenu);
@@ -257,7 +293,7 @@ export default function JourneyMotion() {
         main.classList.remove("scroll-scene");
         gsap.ticker.remove(tick);
         lenis?.destroy();
-        acts.forEach((a,i)=>{a.style.opacity="";panels[i].style.transform="";a.style.pointerEvents="";});
+        acts.forEach((a,i)=>{a.inert=false;a.style.opacity="";panels[i].style.transform="";a.style.pointerEvents="";});
         main.style.removeProperty("--dark");
         main.style.removeProperty("--pass");
         portrait.style.transform = valley.style.transform = "";
@@ -299,13 +335,19 @@ export default function JourneyMotion() {
       <LivingScene paused={paused}/>
       <div className="grain"/>
     </div>
+    <SilkCursor paused={paused}/>
     <header>
       <a href="#top" className="brand"><Image src="/mon.svg" alt="" width="43" height="43"/>Higanbana</a>
       <button className="chapters" aria-haspopup="dialog">Chapters <span aria-hidden="true"/></button>
     </header>
     <nav className="track" aria-label="Story progress">
       <span>{number(current)}</span>
-      <div>{chapters.map(([id,title],i)=><a key={id} href={"#"+id} aria-current={i===current?"step":undefined} aria-label={title} title={title}/>)}</div>
+      <div>{chapters.map(([id,title],i)=><a key={id} href={"#"+id} aria-current={i===current?"step":undefined} aria-label={title} draggable={false}><span aria-hidden="true">{number(i)}　{title}</span></a>)}
+        <svg className="spindle" aria-hidden="true" viewBox="-12 -24 24 48">
+          <path d="M0 -23Q1 -7 7 0Q1 7 0 23Q-1 7 -7 0Q-1 -7 0 -23Z" fill="#c6261c" stroke="#ffe0ac" strokeWidth=".85"/>
+          <circle r="2.1" fill="#ffdeb4"/>
+        </svg>
+      </div>
       <span>{number(chapters.length-1)}</span>
     </nav>
     <div className="controls">

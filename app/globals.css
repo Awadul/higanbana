@@ -321,3 +321,62 @@ html.lenis { scroll-behavior:auto }
 @keyframes beat { from { transform:rotate(-38deg) } to { transform:rotate(38deg) } }
 .world[data-paused=true] .watch-balance { animation-play-state:paused }
 @media (prefers-reduced-motion:reduce) { .watch-balance { animation:none } }
+
+.silk-cursor, .track a span, .spindle { display:none }
+@media (forced-colors:none) {
+  html, .chapter-panel { scrollbar-color:#a42119 #f5efe7; scrollbar-width:thin }
+}
+@media (hover:hover) and (pointer:fine) and (forced-colors:none) {
+  dialog { cursor:url("/lily-cursor.svg") 8 8, auto }
+  main dialog :is(a[href],button:enabled) { cursor:url("/watch-cursor.svg") 18 18, pointer }
+}
+@media (hover:hover) and (pointer:fine) and (forced-colors:none) and (prefers-reduced-motion:no-preference) {
+  .scroll-scene { cursor:url("/lily-cursor.svg") 8 8, auto }
+  .scroll-scene :is(a,button) { cursor:url("/lily-cursor.svg") 8 8, pointer }
+  .scroll-scene .copy :is(h1,h2,p) { cursor:text }
+  .silk-cursor {
+    display:block; pointer-events:none; visibility:hidden; position:fixed; z-index:8;
+    width:150px; height:150px; left:-75px; top:-75px; color:var(--red);
+    filter:drop-shadow(0 0 1px #fff0cfba); overflow:visible;
+  }
+  .silk-cursor > path { opacity:.78 }
+  .cursor-dial {
+    opacity:.7; transform:rotate(0deg) scale(.76); rotate:calc(var(--read)*360deg);
+    transition:opacity .22s, transform .4s cubic-bezier(.2,.8,.2,1);
+  }
+  main:has(a:hover,button:hover) .cursor-dial { opacity:1; transform:rotate(90deg) scale(1.28) }
+  main:has(a:active,button:active) .cursor-dial { transform:rotate(90deg) scale(.65); transition-duration:.1s }
+  main:has(dialog[open],.track:hover) .silk-cursor { display:none }
+  .world[data-paused=true] ~ :is(header,.controls,.act) :is(a,button) { cursor:pointer }
+}
+
+/* The chapter marks double as a continuous scrubber on larger screens. */
+@media (min-width:701px) and (min-height:520px) and (hover:hover) and (pointer:fine) and (forced-colors:none) and (prefers-reduced-motion:no-preference) {
+  html:has(.scroll-scene) { scrollbar-width:none }
+  html:has(.scroll-scene)::-webkit-scrollbar { display:none }
+  .scroll-scene .track {
+    left:auto; right:calc(var(--gutter) - 9px); top:50%; bottom:auto; transform:translateY(-50%);
+    flex-direction:column; height:auto; gap:30px; width:44px; font-size:11px; user-select:none;
+    color:#fff5e3; filter:drop-shadow(0 1px 2px #150507c9);
+  }
+  .track div { width:44px; height:clamp(240px,48svh,540px); flex-direction:column; align-items:center; cursor:ns-resize }
+  .track div::before, .track div::after { inset:0 auto 0 50%; width:1px; height:auto }
+  .track div::before { background:#fff4dc88 }
+  .track div::after { background:#ff5945; transform-origin:top; transform:scaleY(var(--read)) }
+  .scroll-scene .track a { width:44px; height:30px; margin:-15px 0; cursor:ns-resize; position:relative }
+  .track a::before, .track a[aria-current]::before, .track a:hover::before {
+    border-radius:0; rotate:45deg; width:5px; height:5px; background:#fff3dc;
+    transition:scale .2s, background .2s;
+  }
+  .track a:hover::before { scale:1.55; background:#ff664e }
+  .spindle { display:block; pointer-events:none; position:absolute; width:24px; height:48px;
+    top:calc(var(--read)*100%); left:50%; translate:-50% -50%; z-index:2 }
+  .track a span {
+    display:block; position:absolute; right:100%; white-space:nowrap; padding:6px 12px;
+    color:#fff3dd; background:#21171af0; text-transform:none; letter-spacing:.02em;
+    font:400 19px/1.2 var(--serif); opacity:0; translate:6px 0;
+    transition:translate .24s,opacity .2s; pointer-events:none;
+  }
+  .track div:not(.scrubbing) a:is(:hover,:focus-visible) span { opacity:1; translate:0 }
+  .track .scrubbing .spindle { scale:1.18 }
+}
