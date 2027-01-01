@@ -6,6 +6,7 @@ import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
 import { makePassage } from "./passage";
+import { makePetal } from "./falling-petal";
 import { meadow, loosePetals } from "./meadow";
 
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -40,8 +41,9 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const veil = makeVeil();
   const passage = makePassage();
   const field = meadow();
+  const falling = makePetal(petal);
   const leaves = loosePetals(petal);
-  scene.add(silk.mesh, veil.mesh, field.mesh, leaves.mesh, passage.mesh);
+  scene.add(silk.mesh, veil.mesh, field.mesh, leaves.mesh, passage.mesh, veil.thread, falling.mesh);
   const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
   lilies.forEach(({ group }) => scene.add(group));
 
@@ -81,11 +83,11 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     last = now;
 
     const gather = smoothstep(p, .035, .21);
-    const sweep = smoothstep(p, .235, .392);
+    const sweep = smoothstep(p, .242, .343);
     const approach = smoothstep(p, .348, .506);
     const retreat = smoothstep(p, .515, .64);
-    const river = smoothstep(p, .626, .77);
-    const returnHome = smoothstep(p, .83, 1);
+    const river = smoothstep(p, .626, .734);
+    const returnHome = smoothstep(p, .869, 1);
     const macro = approach * (1 - retreat);
 
     if (lastProgress >= 0 && dt) {
@@ -99,6 +101,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     veil.mesh.position.y = -3.15 * fieldView;
     field.animate(time, p, width, narrow);
     leaves.animate(time, p, width, narrow);
+    falling.animate(time, p*8, width, narrow);
     rim.intensity = 1.8 + macro * 1.15 + .7 * returnHome;
     key.position.x = -2 + 3 * approach - 4 * retreat;
     // The opening stem drifts under the veil. The smaller bud behind it
@@ -108,7 +111,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const heroY = narrow ? .818 - .086 * gather : .875 - .072 * gather;
     opening.group.visible = sweep < 1;
     if (opening.group.visible) {
-      opening.group.position.set((heroX + .19 * sweep - .5) * width, (.5 - heroY - .58 * sweep) * 10, 2);
+      opening.group.position.set((heroX + .51 * sweep - .5) * width, (.5 - heroY - .58 * sweep) * 10, 2);
       opening.group.scale.setScalar(narrow ? Math.min(width, 6) * .126 : Math.min(width * .073, 1.16));
       opening.animate(.48 + .42 * gather, time, .15 * gather);
     }
@@ -116,10 +119,10 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const closeX = narrow ? .695 : tablet ? .813 : .761;
     const closeY = narrow ? .306 : .605;
     const moveUp = smoothstep(p, .317, .462);
-    const moveIn = smoothstep(p, .407, .505);
+    const moveIn = smoothstep(p, .373, .465);
     const moveOut = smoothstep(p, .515, .575);
     const moveDown = smoothstep(p, .548, .656);
-    const reappear = smoothstep(p, .865, .97);
+    const reappear = smoothstep(p, .885, .98);
     const budX = narrow
       ? 1.24 - (1.24 - closeX) * moveIn + .405 * moveOut - .405 * reappear
       : .635 + (closeX - .635) * approach + .059 * retreat + .21 * river - .27 * returnHome + (tablet ? .156 * (1 - approach) : 0);
@@ -131,7 +134,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       * (.47 + 1.20 * macro + .426 * retreat - .38 * river + .79 * returnHome);
     bud.group.position.set((budX - .5) * width, (.5 - budY) * 10, 1.66 + 1.84 * macro);
     bud.group.scale.setScalar(narrow ? mobileSize : desktopSize);
-    const open = smoothstep(p, .345, .512);
+    veil.bud.set(bud.group.position.x, bud.group.position.y + .24 * bud.group.scale.y);
+    const open = smoothstep(p, .392, .503);
     const bloom = lerp(.245, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(p, .845, 1);
     bud.animate(bloom, time, -.24 + .86 * approach + .42 * retreat - 1.16 * returnHome);
     renderer.render(scene, camera);

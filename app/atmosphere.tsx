@@ -1,6 +1,49 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { arc, smooth, waterPoint } from "./camera";
+
+function drawWake(ctx:CanvasRenderingContext2D, width:number, height:number, top:number, chapter:number, time:number, narrow:boolean) {
+  const strength = smooth(5.91,6,chapter)*(1-smooth(7.14,7.56,chapter));
+  if (!strength) return;
+  const {x,y} = waterPoint(chapter,narrow);
+  const travel = arc(chapter,6,6.52,7);
+  ctx.save();
+  ctx.translate(x*width,y*height-top);
+  const unit = Math.min(width,height) / 400;
+  const shadow = ctx.createRadialGradient(0,0,0,0,0,47*unit);
+  shadow.addColorStop(0,"#712c29");
+  shadow.addColorStop(1,"rgba(81,35,37,0)");
+  ctx.save();
+  ctx.translate(0,8*unit);
+  ctx.scale(1,.24);
+  ctx.globalAlpha = strength * .64;
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-50*unit,-50*unit,100*unit,100*unit);
+  ctx.restore();
+  ctx.scale(1,.17+.18*travel);
+  const size = Math.min(width,height)*(.24+.32*travel);
+  for(let i=0;i<7;i++){
+    const age = (time*.16+i/7+chapter-6)%1;
+    const r = size*(.06+age);
+    ctx.globalAlpha = strength*Math.sin(Math.PI*age)*.86;
+    ctx.beginPath();
+    for(let j=0;j<=160;j++) {
+      const a = j*Math.PI/80;
+      const ripple = Math.sin(17*a+time)*.8+Math.cos(29*a-time*2)*.55;
+      ctx.lineTo(Math.cos(a)*(r+ripple),Math.sin(a)*(r+ripple*3));
+    }
+    ctx.strokeStyle = "rgba(37,44,55,.83)";
+    ctx.lineWidth = 2.4*unit;
+    ctx.stroke();
+    ctx.translate(0,-3*unit);
+    ctx.strokeStyle = "#fff6e3";
+    ctx.lineWidth = 1.8*unit;
+    ctx.stroke();
+    ctx.translate(0,3*unit);
+  }
+  ctx.restore();
+}
 
 // Sample the live valley crop in horizontal strips. Small changes of slope
 // move distant reflections less than the water close to the camera.
@@ -24,23 +67,28 @@ export function River({ paused }: { paused: boolean }) {
       const p = Number(scene.style.getPropertyValue("--journey"));
       if (!image.naturalWidth || p < .62 || p > .99 || reduced.matches) return;
       if (!hold.current) t += dt / 1000;
-      const w = Math.min(1050, innerWidth), h = Math.round(w * canvas.clientHeight / innerWidth);
+      const w = Math.min(1280, innerWidth*devicePixelRatio), h = Math.round(w * canvas.clientHeight / innerWidth);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const rect = image.getBoundingClientRect();
       const scale = Math.max(rect.width/image.naturalWidth, rect.height/image.naturalHeight);
       const sw = innerWidth/scale;
       const sx = image.naturalWidth/2 - (rect.left+rect.width/2)/scale;
-      const sy = image.naturalHeight/2 + (canvas.getBoundingClientRect().top-rect.top-rect.height/2)/scale;
+      const top = canvas.getBoundingClientRect().top;
+      const sy = image.naturalHeight/2 + (top-rect.top-rect.height/2)/scale;
+      const glide = arc(p*8,6,6.46,7.15);
+      ctx.clearRect(0,0,w,h);
       for(let y=0;y<h;y+=2) {
         const d = y/h;
         const wave = Math.sin(y*.57+t*2)+Math.cos(y*.18-t*1.6)+Math.sin(y*1.76-t*.7);
-        const offset = (wave*5+Math.sin(d*50+t)*4)*d;
-        ctx.drawImage(image,sx+offset,sy-d*sw*h/w*.74+offset,sw,3,0,y,w,2);
+        const offset = (wave*4+Math.sin(d*50+t)*4)*d*(1+glide);
+        ctx.drawImage(image,sx+offset,sy-d*sw*h/w*.54+offset*.24,sw,4,0,y,w,2);
         if(wave>1.3) {
           ctx.fillStyle = "rgba(255,235,199,.36)";
           ctx.fillRect(w*(.68+.03*Math.sin(y*74)) + offset, y, d*wave*w*.045, 1);
         }
       }
+      const narrow = innerWidth/innerHeight<.7 || (innerWidth<=700 && innerWidth<innerHeight);
+      drawWake(ctx,w,innerHeight*w/innerWidth,top*w/innerWidth,p*8,t,narrow);
     };
     frame = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frame);
@@ -55,6 +103,12 @@ export function Clock() {
       <circle r="197" strokeWidth=".6" />
       <circle r="188" strokeWidth="2" strokeDasharray=".6 3.337" />
       <circle r="150" strokeWidth=".4" />
+      <g className="escapement" stroke="#81231e">
+        <circle r="141" strokeDasharray="1 13.765" strokeWidth="6"/>
+        <circle r="134" strokeWidth=".6"/>
+        <path d="M0 -134 A134 134 0 0 1 134 0" strokeWidth="2"/>
+        <circle cy="-134" r="3" fill="#ad211b"/>
+      </g>
       <g className="numbers">
         {roman.map((n,i)=><g key={n} transform={`rotate(${i*30})`}>
           <path d="M0 -196v12" />

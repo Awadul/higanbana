@@ -255,3 +255,36 @@ header:hover, header:focus-within { opacity:1 }
     mask-image:radial-gradient(ellipse 96% 28% at 2% 68%,rgb(0 0 0 / var(--pass)) 66%,black 89%);
   }
 }
+
+/* The watch opens onto the sky. Its inner track runs counter to the hand. */
+.world { --approach:0; --equinox:0; --glide:0; --sun-travel:0; --eclipse:0 }
+.escapement {
+  opacity:var(--approach);
+  transform:rotate(calc(var(--angle) * -1.65));
+}
+.dial :is(.hand,.pin) { opacity:var(--hands,1) }
+.sun {
+  scale:calc(1 + 2.45 * var(--equinox));
+  translate:calc((var(--sun-travel) - 1) * 28vw) calc(11vh * var(--equinox) + 112% * var(--journey));
+  overflow:hidden;
+}
+.sun::after {
+  content:""; position:absolute; inset:0; border-radius:50%;
+  background:#211b25;
+  transform:translateX(calc(-113% + 226% * var(--sun-travel)));
+}
+.daybreak {
+  position:absolute; inset:0;
+  background:linear-gradient(112deg,#302b46a8 18%,#92767575 43%,#f6dfbb 53%,#ffd29430 82%);
+  background-size:210% 100%;
+  background-position:calc(100% * var(--sun-travel)) 0;
+  opacity:var(--eclipse);
+}
+.river {
+  top:calc(48% - 13% * var(--glide));
+  height:calc(52% + 13% * var(--glide));
+  mask-image:radial-gradient(ellipse 66% 80% at 62% 36%, black 27%, transparent 90%), linear-gradient(transparent,black 16%);
+}
+@media (max-width:700px), (max-aspect-ratio:7/10) {
+  .river { top:calc(36% - 13% * var(--glide)); height:calc(64% + 13% * var(--glide)) }
+}

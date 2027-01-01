@@ -5,14 +5,14 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { cameraAt, smooth } from "./camera";
+import { arc, cameraAt, smooth, waterPoint } from "./camera";
 import LivingScene from "./living-scene";
 import { Clock, River, wind } from "./atmosphere";
 import { chapters, number } from "./chapters";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-// Lighting changes converge behind the passing silk.
+// The sky, valley and river are lit independently from the foreground.
 const light = [
   // portrait, haze, night, reflection
   [1,1,0,0], [1,.93,0,0], [.86,.56,.14,0],
@@ -67,15 +67,22 @@ export default function JourneyMotion() {
           .to(".haze",{opacity:haze},at)
           .to(".night",{opacity:night},at)
           .to(".river",{opacity:reflection},at)
-          .to(".dial",{opacity:[1,1,.95,.48,.1,0,0,0,.82][i]},at)
-          .to(".dial svg",{opacity:[.12,.34,.48,.7,.5,0,0,0,.88][i]},at)
+          .to(".dial",{opacity:[1,1,.95,.48,.1,0,0,.55,.88][i]},at)
+          .to(".dial svg",{opacity:[.12,.46,.48,.7,.5,0,0,.86,.88][i]},at)
           .to(".numbers",{opacity:i===8?1:0},at)
-          .to(".mist",{opacity:[1,1,.96,.04,.05,.12,.88,1,1][i]},at)
+          .to(".mist",{opacity:[1,1,.96,.04,.05,.12,.72,.87,1][i]},at)
           .to(".dusk",{opacity:[0,0,.22,.11,.08,.28,.7,.28,0][i]},at)
-          .to(".sun",{opacity:[0,0,.74,.05,0,.62,.9,.57,0][i],yPercent:i*14},at);
+          .to(".sun",{opacity:[0,0,.74,.05,0,.62,.9,.57,0][i]},at);
       });
       const cursor = {value:0};
       let offsets = acts.map(a=>a.offsetTop);
+      function measure(){
+        const w = world.clientWidth, h = world.clientHeight;
+        const pw = portrait.offsetWidth, ph = portrait.offsetHeight;
+        return {w,h,pw,ph,left:portrait.offsetLeft,top:portrait.offsetTop,
+          narrow:w/h<.7 || (w<=700 && w<h)};
+      }
+      let box = measure();
       let scrollY = window.scrollY;
       let active = -1;
       function paint() {
@@ -85,17 +92,40 @@ export default function JourneyMotion() {
         main.style.setProperty("--journey",String(p/last));
         if (chapter !== active) { setCurrent(chapter); active = chapter; }
         if (reduced) return;
-        const {scale,x,y,roll,zoom,pan,tilt,angle} = cameraAt(p);
+        const {scale,x,y,roll,zoom,pan,tilt,angle,approach,equinox,glide} = cameraAt(p);
         const phase = p - Math.floor(p);
         const pass = smooth(.21,.41,Math.min(phase,1-phase));
         const dark = smooth(2.31,2.67,p)*(1-smooth(5.31,5.67,p));
         main.style.setProperty("--dark",String(dark));
         main.style.setProperty("--pass",String(pass));
+        world.style.setProperty("--approach",String(approach));
+        world.style.setProperty("--equinox",String(equinox));
+        world.style.setProperty("--glide",String(glide));
+        world.style.setProperty("--sun-travel",String(smooth(1,2,p)));
+        world.style.setProperty("--eclipse",String(arc(p,1.08,1.53,1.96)));
         // Change masks only while the figure is entirely out of view.
         world.classList.toggle("crossing", p>=5.6);
         portrait.style.transform = "translate3d("+x+"%,"+y+"%,0) rotate("+roll+"deg) scale("+scale+")";
         valley.style.transform = "translate3d("+pan+"%,"+tilt+"%,0) scale("+zoom+")";
         dial.style.setProperty("--angle",angle+"deg");
+        // The last ring starts flat on the water. Invert the portrait's
+        // camera transform to lock its centre to the travelling petal.
+        if (p>=5.6) {
+          const {w,h,pw,ph,left,top,narrow} = box;
+          const point = waterPoint(p,narrow);
+          const rise = smooth(7,7.88,p);
+          const rad = roll*Math.PI/180;
+          const dx = (point.x*w-left-pw*(.39+x/100))/scale;
+          const dy = (point.y*h-top-ph*(.28+y/100))/scale;
+          const tx = (dx*Math.cos(rad)+dy*Math.sin(rad)-pw*.11)*(1-rise);
+          const ty = (dy*Math.cos(rad)-dx*Math.sin(rad)-pw*.395+ph*.213)*(1-rise);
+          const expand = 1+.72*arc(p,7,7.55,8);
+          dial.style.transform = "translate3d("+tx+"px,"+ty+"px,0) rotate("+(-roll*(1-rise))+"deg) scale("+expand+","+(expand*(.16+.84*rise))+")";
+          dial.style.setProperty("--hands",String(smooth(7.13,7.63,p)));
+        } else {
+          dial.style.transform = "";
+          dial.style.removeProperty("--hands");
+        }
         const hour = 206+angle/12;
         dial.style.setProperty("--hour",(hour+(90-hour)*smooth(7,8,p))+"deg");
         tl.time(Math.floor(p)+smooth(.08,.92,phase));
@@ -122,7 +152,7 @@ export default function JourneyMotion() {
         else move(p);
       }
       ScrollTrigger.create({trigger:main,start:"top top",end:"bottom bottom",
-        onUpdate:self=>update(self.scroll()),onRefresh:self=>{offsets=acts.map(a=>a.offsetTop);update(self.scroll(),true);}});
+        onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll(),true);}});
       update(window.scrollY,true);
       return ()=>{
         acts.forEach(a=>{a.style.opacity="";a.style.transform="";a.style.pointerEvents="";});
@@ -131,6 +161,9 @@ export default function JourneyMotion() {
         portrait.style.transform = valley.style.transform = "";
         dial.style.removeProperty("--angle");
         dial.style.removeProperty("--hour");
+        dial.style.removeProperty("--hands");
+        dial.style.transform = "";
+        for(const name of ["approach","equinox","glide","sun-travel","eclipse"]) world.style.removeProperty("--"+name);
         world.classList.remove("crossing");
       };
     });
@@ -144,6 +177,7 @@ export default function JourneyMotion() {
       <div className="haze"/>
       <div className="sun"/>
       <div className="dusk"/>
+      <div className="daybreak"/>
       <div className="portrait">
         <Image src="/red-spider-lily.jpg" alt="" fill preload unoptimized/>
         <svg className="hair" viewBox="0 0 734 1068" fill="none" stroke="#181820">

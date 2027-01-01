@@ -8,14 +8,7 @@ export function makeVeil() {
     uTime: { value: 0 }, uWidth: { value: 10 }, uSweep: { value: 0 },
     uNarrow: { value: 0 }, uProgress: { value: 0 }, uAlpha: { value: 0 },
   };
-  const shader = new THREE.ShaderMaterial({
-    uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-    vertexShader: `
-      uniform float uTime, uWidth, uSweep, uNarrow, uProgress;
-      varying vec2 tex;
-      varying vec3 normalView;
-      varying vec3 tangentView;
-      varying float glint;
+  const ribbon = `
       vec3 ribbon(vec2 p) {
         float s = p.x * 1.4 - .2, v = p.y * 2. - 1.;
         float t = uTime * .68 + uProgress * 12.;
@@ -33,6 +26,16 @@ export function makeVeil() {
         float x = uWidth * (s - .5) - .55 * v * uSweep + .25 * z;
         return vec3(x, y, z + .7);
       }
+  `;
+  const shader = new THREE.ShaderMaterial({
+    uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    vertexShader: `
+      uniform float uTime, uWidth, uSweep, uNarrow, uProgress;
+      varying vec2 tex;
+      varying vec3 normalView;
+      varying vec3 tangentView;
+      varying float glint;
+      ${ribbon}
       void main() {
         vec3 pos = ribbon(uv);
         vec3 ds = ribbon(uv + vec2(.001, 0.)) - pos;
@@ -76,11 +79,69 @@ export function makeVeil() {
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
   shader.forceSinglePass = true;
+  // Unpick the lower seam of this exact panel. Both surfaces evaluate the
+  // same displacement at their point of contact, including while paused.
+  const bud = new THREE.Vector2();
+  const thread = new THREE.Mesh(
+    new THREE.PlaneGeometry(1,1,190,4),
+    new THREE.ShaderMaterial({
+      uniforms: { ...uniforms, bud: { value: bud } },
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `
+        uniform float uTime, uWidth, uSweep, uNarrow, uProgress;
+        uniform vec2 bud;
+        varying vec2 coord;
+        ${ribbon}
+        vec2 looseEnd(float t) {
+          float stage = uProgress * 8. - 3.;
+          float released = smoothstep(.01,.47,stage);
+          float pull = smoothstep(.5,.925,stage);
+          vec2 fixedPoint = ribbon(vec2(.813, 0.)).xy;
+          vec2 stitched = ribbon(vec2(.813 - .337 * t, 0.)).xy;
+          float s = pull + t * (1. - pull);
+          float a = 1. - s;
+          float swing = sin(1.37 * uTime + stage * 6.);
+          vec2 c1 = vec2(-uWidth * (.19 + .025*swing), -3.1 + .83 * swing + 1.65*uNarrow);
+          vec2 c2 = vec2(-uWidth * (.39 - .034*swing), 4.5 + .57 * swing);
+          vec2 arc = a*a*a*fixedPoint + 3.*a*a*s*c1 + 3.*a*s*s*c2 + s*s*s*bud;
+          arc += sin(s*3.141593)*vec2(.29*cos(s*7.+stage*3.), .24*sin(9.*s+stage*3.+.84*uTime)+.14*sin(16.*s+.66*uTime));
+          return mix(stitched,arc,released);
+        }
+        void main() {
+          float t = uv.x;
+          vec2 c = looseEnd(t);
+          vec2 d = normalize(looseEnd(t+.001) - c + vec2(.000001,0.));
+          float r = .009 + .006*sin(3.14159*t) + .002*cos(14.*t + .45*uTime);
+          c += vec2(-d.y,d.x) * (uv.y*2.-1.) * r;
+          coord = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(c,7.,1.);
+        }
+      `,
+      fragmentShader: `
+        uniform float uProgress, uTime;
+        varying vec2 coord;
+        void main() {
+          float stage = uProgress * 8. - 3.;
+          float v = abs(coord.y * 2. - 1.);
+          float glint = exp(-680. * pow(abs(coord.x - smoothstep(.09,.85,stage)),2.));
+          float weave = .6 + .4 * cos(coord.x*327. - uTime);
+          vec3 color = vec3(.31,.005,.003) + vec3(.32,.021,.009) * (1.-v) * weave + glint*vec3(.21,.041,.016);
+          float alpha = smoothstep(-.16,.11,stage) * (1. - smoothstep(.73,.92,stage));
+          gl_FragColor = vec4(color, alpha * (1.-smoothstep(.59,1.,v)));
+          #include <colorspace_fragment>
+        }
+      `,
+    }),
+  );
+  thread.material.forceSinglePass = true;
+  thread.renderOrder = 16;
+  thread.frustumCulled = false;
   return {
-    mesh,
+    mesh, thread, bud,
     animate(time: number, p: number, width: number, narrow: boolean) {
       const { smoothstep } = THREE.MathUtils;
       const sweep = smoothstep(p, .245, .379) * (1 - smoothstep(p, .38, .505));
+      thread.visible = p * 8 > 2.84 && p * 8 < 3.92;
       uniforms.uTime.value = time;
       uniforms.uWidth.value = width;
       uniforms.uProgress.value = p;

@@ -1,8 +1,6 @@
 import * as THREE from "three";
 
-// Both panels run the length of the viewport. The travel coordinate is
-// the signed distance from the middle of a chapter change. There are no
-// callbacks or direction-dependent start states to reset on reverse scroll.
+// The camera skims the black sleeve between the equinox and the thorn.
 export function makePassage() {
   const mesh = new THREE.Group();
   const clock = { value: 0 };
@@ -100,19 +98,18 @@ export function makePassage() {
     panel.frustumCulled = false;
     mesh.add(panel);
   }
-  const bends = [6.8, -4.2, 8.5, 4.6, -6.9, 3.1, -8.8, 5.3];
   function animate(seconds: number, progress: number, span: number, wind: number) {
-    const distance = THREE.MathUtils.clamp(progress, 0, 1) * bends.length;
-    const index = Math.min(bends.length - 1, Math.floor(distance));
-    const local = distance - index - .5;
-    mesh.visible = Math.abs(local) < .439;
+    const t = progress * 8 - 2;
+    mesh.visible = t > .04 && t < 1;
     if (!mesh.visible) return;
-    exposure.value = 1 - THREE.MathUtils.smoothstep(Math.abs(local), .285, .439);
-    travel.value = local;
+    const { smoothstep } = THREE.MathUtils;
+    const follow = smoothstep(t, .04, 1);
+    exposure.value = smoothstep(t, .04, .37) * (1 - smoothstep(t, .63, 1));
+    travel.value = -.41 + .68 * follow;
     clock.value = seconds;
-    twist.value = bends[index];
-    drift.value = .8 * Math.cos(index * 2.7 + .25);
-    seed.value = index * 2.279;
+    twist.value = 6.6 + 2.4 * Math.sin(Math.PI * follow);
+    drift.value = .67 - follow;
+    seed.value = 4.5;
     width.value = span;
     gust.value = wind;
   }

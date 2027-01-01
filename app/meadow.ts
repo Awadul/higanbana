@@ -168,7 +168,8 @@ export function loosePetals(map: THREE.Texture) {
   return {
     mesh,
     animate(time: number, p: number, width: number, narrow: boolean) {
-      const lift = smoothstep(p, .44, .7) * (1 - smoothstep(p, .85, 1));
+      const lift = smoothstep(p, .492, .57) * (1 - smoothstep(p, .58, .63));
+      const scatter = 1 - smoothstep(p, .584, .634) + smoothstep(p, .89, 1);
       mesh.count = narrow ? 16 : count;
       for (let i = 0; i < mesh.count; i++) {
         const { x, phase, speed, depth } = motes[i];
@@ -180,7 +181,7 @@ export function loosePetals(map: THREE.Texture) {
         const edge = smoothstep(s, .32, .6) + (1 - smoothstep(y, .11, .26));
         const clear = narrow ? 1 - smoothstep(y, .2, .35) * (1 - smoothstep(s, .74, .94)) : Math.min(1, edge);
         const presence = smoothstep(lift, .01, .62 + x * .26);
-        const scale = (.048 + .225 * depth * depth) * clear * (i < 9 ? .62 + .38 * lift : presence);
+        const scale = scatter * (.048 + .225 * depth * depth) * clear * (i < 9 ? .62 + .38 * lift : presence);
         pose.position.set((s - .5) * width, (.5 - y) * 10, 3.8 + depth * 2.7);
         pose.rotation.set(cos(spin * .61) * 1.17, spin * .92, .54 + spin * .67);
         pose.scale.setScalar(Math.max(scale, .0001));
@@ -191,6 +192,3 @@ export function loosePetals(map: THREE.Texture) {
     },
   };
 }
-
-
-
