@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import gsap from "gsap";
 import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
@@ -47,13 +48,14 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
   lilies.forEach(({ group }) => scene.add(group));
 
-  let width = 10, narrow = false, time = 0, last = 0, frame = 0, lost = false, dirty = true;
+  let width = 10, narrow = false, time = 0, last = 0, lost = false, dirty = true;
+  let quality = 1, slowFrames = 0;
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     width = 10 * w / h;
     narrow = width < 7 || (w <= 700 && width < 10);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6, 2200 / Math.max(w, h)));
+    renderer.setPixelRatio(quality * Math.min(window.devicePixelRatio || 1, 1.6, 2200 / Math.max(w, h)));
     renderer.setSize(w, h, false);
     camera.right = width / 2;
     camera.left = -width / 2;
@@ -71,13 +73,24 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   observer.observe(host);
   resize();
   let first = true, lastProgress = -1;
-  function draw(now: number) {
-    frame = requestAnimationFrame(draw);
+  // Render after Lenis and ScrollTrigger have advanced the camera this frame.
+  function draw() {
+    const now = performance.now();
     const p = Number.parseFloat(main.style.getPropertyValue("--journey")) || 0;
     if (texturesReady < 2 || lost || document.hidden || (paused.current && !dirty && p === lastProgress)) { last = now; return; }
     // Keep the silk in the same animation frame as scroll-driven text.
     // Once the camera rests, only the wind needs to keep rendering.
     if (!dirty && p === lastProgress && now - last < 1000 / 48) return;
+    // Drop the WebGL pixel budget only after sustained missed frames.
+    // Keep typography at native resolution and avoid resizing on each swipe.
+    if (!dirty && !paused.current && p !== lastProgress && quality > .7) {
+      slowFrames = Math.max(0,slowFrames + (now-last > 39 ? 1 : -2));
+      if (slowFrames >= 10) {
+        quality = Math.max(.7,quality-.15);
+        slowFrames = 0;
+        resize();
+      }
+    }
     const dt = paused.current ? 0 : Math.min(.05, (now - (last || now)) / 1000);
     time += dt;
     last = now;
@@ -147,9 +160,9 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const contextRestored = () => { lost = false; dirty = true; first = true; };
   renderer.domElement.addEventListener("webglcontextlost", contextLost);
   renderer.domElement.addEventListener("webglcontextrestored", contextRestored);
-  frame = requestAnimationFrame(draw);
+  gsap.ticker.add(draw);
   return () => {
-    cancelAnimationFrame(frame);
+    gsap.ticker.remove(draw);
     observer.disconnect();
     window.removeEventListener("pointermove", breeze);
     renderer.domElement.removeEventListener("webglcontextlost", contextLost);

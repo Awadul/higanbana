@@ -18,12 +18,14 @@ export default function Home() {
         const Heading = i ? "h2" : "h1";
         return (
           <section key={id} className={i ? "act" : "act opening"} id={i ? id : undefined} aria-labelledby={id+"-title"}>
-            <div className="copy">
-              {i ? <p className="chapter">{number(i)} &ensp; / &ensp; {name}</p> : <p className="inscription" lang="ja">彼岸花</p>}
-              <Heading id={id+"-title"}>{first}<br /><em>{last}</em></Heading>
-              {i ? <p>{prose}</p> : <p className="subtitle">A tale of the red spider lily</p>}
-              {!i && <a className="more" href="#hour"><Arrow />Scroll to begin</a>}
-              {i === chapters.length-1 && <a className="more" href="#top"><Arrow up />Begin again</a>}
+            <div className="shot">
+              <div className="copy">
+                {i ? <p className="chapter">{number(i)} &ensp; / &ensp; {name}</p> : <p className="inscription" lang="ja">彼岸花</p>}
+                <Heading id={id+"-title"}>{first}<br /><em>{last}</em></Heading>
+                {i ? <p>{prose}</p> : <p className="subtitle">A tale of the red spider lily</p>}
+                {!i && <a className="more" href="#hour"><Arrow />Scroll to begin</a>}
+                {i === chapters.length-1 && <a className="more" href="#top"><Arrow up />Begin again</a>}
+              </div>
             </div>
           </section>
         );

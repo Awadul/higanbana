@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { arc, cameraAt, smooth, waterPoint } from "./camera";
@@ -50,6 +52,7 @@ export default function JourneyMotion() {
     const world = stage.current!;
     const main = world.closest("main")!;
     const acts = Array.from(main.querySelectorAll<HTMLElement>(".act"));
+    const panels = acts.map(act=>act.querySelector<HTMLElement>(".shot")!);
     const portrait = world.querySelector<HTMLElement>(".portrait")!;
     const valley = world.querySelector<HTMLElement>(".valley")!;
     const dial = world.querySelector<HTMLElement>(".dial")!;
@@ -74,7 +77,30 @@ export default function JourneyMotion() {
           .to(".dusk",{opacity:[0,0,.22,.11,.08,.28,.7,.28,0][i]},at)
           .to(".sun",{opacity:[0,0,.74,.05,0,.62,.9,.57,0][i]},at);
       });
-      const cursor = {value:0};
+      const lenis = reduced ? null : new Lenis({
+        lerp:.115, smoothWheel:true, syncTouch:false,
+        prevent:node=>node===menu.current,
+        virtualScroll:()=>!menu.current?.open,
+      });
+      const tick = (seconds:number)=>lenis?.raf(seconds*1000);
+      if (lenis) {
+        main.classList.add("scroll-scene");
+        gsap.ticker.add(tick,false,true);
+        lenis.on("scroll",()=>ScrollTrigger.update());
+      }
+      function navigate(event:MouseEvent){
+        if (!lenis || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+        if (!link || !link.hash) return;
+        const target = document.getElementById(link.hash.slice(1));
+        if (!target || !main.contains(target)) return;
+        event.preventDefault();
+        if (location.hash!==link.hash) history.pushState(null,"",link.hash);
+        const screens = Math.abs(target.offsetTop-window.scrollY) / window.innerHeight;
+        lenis.scrollTo(target,{duration:Math.min(1.65,.58+.23*screens),
+          easing:t=>t*t*(3-2*t)});
+      }
+      main.addEventListener("click",navigate);
       let offsets = acts.map(a=>a.offsetTop);
       function measure(){
         const w = world.clientWidth, h = world.clientHeight;
@@ -83,10 +109,8 @@ export default function JourneyMotion() {
           narrow:w/h<.7 || (w<=700 && w<h)};
       }
       let box = measure();
-      let scrollY = window.scrollY;
       let active = -1;
-      function paint() {
-        const p = cursor.value;
+      function paint(p:number) {
         const chapter = Math.round(p);
         main.style.setProperty("--read",String(p/last));
         main.style.setProperty("--journey",String(p/last));
@@ -134,28 +158,26 @@ export default function JourneyMotion() {
           const opacity = 1-smooth(.16,.47,Math.abs(delta));
           act.style.opacity = String(opacity);
           act.style.pointerEvents = opacity < .1 ? "none" : "";
-          // Let the foreground pass between lines of text. Counter the
-          // document scroll so the incoming title rides the trailing fold.
-          if (opacity > 0) {
-            const lift = scrollY - offsets[i];
-            act.style.transform = "translate3d("+(delta*3)+"vw,calc("+lift+"px + "+(delta*14)+"svh),0)";
-          } else act.style.transform = "";
+          // Keep the anchors in document flow. Only move their fixed titles.
+          panels[i].style.transform = opacity > 0
+            ? "translate3d("+(delta*3)+"vw,"+(delta*14)+"svh,0)" : "";
         });
       }
-      const move = gsap.quickTo(cursor,"value",{duration:.36,ease:"power2.out",onUpdate:paint});
-      function update(scroll:number,instant=false) {
-        scrollY = scroll;
+      function update(scroll:number) {
         const i = Math.max(0,offsets.findLastIndex(top=>top<=scroll));
         const start = offsets[i];
         const p = i===last ? last : i+Math.max(0,(scroll-start)/(offsets[i+1]-start));
-        if (instant || reduced) {move.tween.pause();cursor.value=p;paint();}
-        else move(p);
+        paint(p);
       }
       ScrollTrigger.create({trigger:main,start:"top top",end:"bottom bottom",
-        onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll(),true);}});
-      update(window.scrollY,true);
+        onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll());}});
+      update(window.scrollY);
       return ()=>{
-        acts.forEach(a=>{a.style.opacity="";a.style.transform="";a.style.pointerEvents="";});
+        main.removeEventListener("click",navigate);
+        main.classList.remove("scroll-scene");
+        gsap.ticker.remove(tick);
+        lenis?.destroy();
+        acts.forEach((a,i)=>{a.style.opacity="";panels[i].style.transform="";a.style.pointerEvents="";});
         main.style.removeProperty("--dark");
         main.style.removeProperty("--pass");
         portrait.style.transform = valley.style.transform = "";
