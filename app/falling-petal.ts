@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { arc, smooth, waterPoint } from "./camera";
+import { riverShot, smooth, touchdown, waterPoint } from "./camera";
 import { petalUV } from "./spider-lily";
 
 const { sin, cos, PI } = Math;
@@ -34,25 +34,28 @@ export function makePetal(map: THREE.Texture) {
   function animate(time:number, distance:number, width:number, narrow:boolean, origin:THREE.Vector3) {
     mesh.visible = distance > 5 && distance < 7.24;
     if (!mesh.visible) return;
-    const fall = smooth(5,6,distance);
-    const arcHeight = arc(distance,4.98,5.48,6);
-    const lift = smooth(4.99,5.18,distance);
-    const rest = smooth(5.78,6,distance);
+    const { fall, gust, sweep } = riverShot(distance);
+    const release = smooth(5, 5.19, distance);
+    const rest = smooth(5.73, touchdown, distance);
     const glide = smooth(6,7.23,distance);
     const fade = 1 - smooth(6.96,7.23,distance);
-    const at = waterPoint(Math.max(6, distance), narrow);
+    const at = waterPoint(distance, narrow);
     const wind = sin(time * 1.28 + distance * 10);
-    const x = lerp(.5 + origin.x/width,at.x,fall)
-      + arcHeight * (.143 * cos(4.5*fall+.44) + .014*wind);
-    const y = lerp(.5 - origin.y/10,at.y,fall)
-      - arcHeight * ((narrow ? .186 : .334) + .018*wind);
-    const size = (narrow ? .83 : 1.28) * lift * (1 + 1.48*arcHeight) * (1 - .84*glide);
-    mesh.position.set((x-.5)*width,(.5-y)*10,6.2 + 2.6*arcHeight);
+    // Transfer from the rotating flower to the wind before the bank recedes.
+    const startX = lerp(.5 + origin.x/width, .795, release);
+    const startY = lerp(.5 - origin.y/10, narrow ? .348 : .71, release);
+    const x = lerp(startX,at.x,fall) - gust * (.168 + .021*wind) + .076*sweep;
+    const descent = Math.min(1,Math.max(0,(distance-5)/(touchdown-5)));
+    const y = lerp(startY,at.y,descent*descent)
+      - gust * ((narrow ? .062 : .28) + .015*wind) - .055*sin(PI*descent);
+    const size = (narrow ? .78 : 1.25) * smooth(5,5.14,distance)
+      * (1 + 1.07*gust + .38*sin(fall*PI)) * (1 - .84*glide);
+    mesh.position.set((x-.5)*width,(.5-y)*10,6.2 + 2.6*gust);
     mesh.scale.setScalar(Math.max(.00001,size*fade));
     mesh.rotation.set(
-      (1-rest)*(.38 + .47 * cos(fall*5.8)) + .07 * glide * wind,
-      lerp(.35 + 3.14*fall + .27*wind, PI + .88,rest) + .05*wind*rest,
-      lerp(-.34 - 4.53*fall,-PI*1.5 + .13,rest) + .19*glide + .035*wind,"ZXY",
+      (1-rest)*(.38 + .68 * cos(fall*9.8)) + .07 * glide * wind,
+      lerp(.35 + 3.14*fall + .27*wind, PI + 1.05,rest) + .05*wind*rest,
+      lerp(-.34 - 4.53*fall + .46*sweep,-PI*1.5 + .065,rest) + .19*glide + .035*wind,"ZXY",
     );
   }
   return { mesh, animate };

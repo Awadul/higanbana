@@ -167,8 +167,7 @@ html:has(dialog[open]) { overflow: hidden }
 .numbers { opacity:0; font: 18px var(--serif) }
 .long { transform:rotate(calc(-104deg + var(--angle))) }
 .short { transform:rotate(calc(206deg + var(--angle) / 12)) }
-.river,.dusk,.night,.fog,.sun { position:absolute; opacity:0; inset:0 }
-.river { top:53%; width:100%; height:47%; mask-image:radial-gradient(ellipse 52% 82% at 67% 30%, black 15%, transparent 85%) }
+.dusk,.night,.fog,.sun { position:absolute; opacity:0; inset:0 }
 .dusk { background:linear-gradient(155deg,#516686,#77979e 48%,#394562); mix-blend-mode:color }
 .sun { inset:12% 21% auto auto; width:min(14vw,23vh); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 54% 37%,#ffb397,#b23424 78%); mask-image:linear-gradient(#000 50%,transparent 99%); mix-blend-mode:multiply }
 .night { background:linear-gradient(115deg,#100e15 12%,#20141a 54%,#5f171a99 100%) }
@@ -200,7 +199,6 @@ dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; positi
   .track a[aria-current] { visibility:visible }
   .controls { gap:0 }
   .sun { width:25vw; top:7% }
-  .river { top:41%; height:59% }
   .chapter { letter-spacing:.13em }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -213,7 +211,6 @@ dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; positi
 .crossing .portrait { mask-image:none }
 .dial { --hour:206deg }
 .short { transform:rotate(var(--hour)) }
-.river { mask-image:radial-gradient(ellipse 52% 82% at 67% 30%, black 15%, transparent 85%), linear-gradient(transparent,black 16%); mask-composite:intersect }
 .dialog-clock { position:absolute; width:80%; top:13%; right:-39%; color:#912d22; opacity:.2; pointer-events:none; rotate:calc(var(--read)*320deg); transition:rotate 1s }
 
 .hair { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
@@ -233,7 +230,7 @@ dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; positi
   .crossing .portrait img { translate:12% -6% }
 }
 @media (prefers-reduced-motion:reduce) {
-  .hair,.ash,.river { display:none }
+  .hair,.ash { display:none }
   .dialog-clock { transition:none }
 }
 
@@ -266,7 +263,7 @@ html.lenis { scroll-behavior:auto }
 }
 
 /* The watch opens onto the sky. Its inner track runs counter to the hand. */
-.world { --approach:0; --equinox:0; --glide:0; --sun-travel:0; --eclipse:0 }
+.world { --approach:0; --equinox:0; --sun-travel:0; --eclipse:0 }
 .escapement {
   opacity:var(--approach);
   transform:rotate(calc(var(--angle) * -1.65));
@@ -288,14 +285,6 @@ html.lenis { scroll-behavior:auto }
   background-size:210% 100%;
   background-position:calc(100% * var(--sun-travel)) 0;
   opacity:var(--eclipse);
-}
-.river {
-  top:calc(48% - 13% * var(--glide));
-  height:calc(52% + 13% * var(--glide));
-  mask-image:radial-gradient(ellipse 66% 80% at 62% 36%, black 27%, transparent 90%), linear-gradient(transparent,black 16%);
-}
-@media (max-width:700px), (max-aspect-ratio:7/10) {
-  .river { top:calc(36% - 13% * var(--glide)); height:calc(64% + 13% * var(--glide)) }
 }
 /* The watch opens onto the hillside. Retain the figure as the paper fades. */
 .world:not(.crossing) .portrait img {

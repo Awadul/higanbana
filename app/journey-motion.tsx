@@ -10,17 +10,17 @@ import { useGSAP } from "@gsap/react";
 import { arc, cameraAt, smooth, waterPoint } from "./camera";
 import SilkCursor from "./silk-cursor";
 import LivingScene from "./living-scene";
-import { Clock, River, wind } from "./atmosphere";
+import { Clock, wind } from "./atmosphere";
 import { chapters, number } from "./chapters";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 // The sky, valley and river are lit independently from the foreground.
 const light = [
-  // portrait, haze, night, reflection
-  [1,1,0,0], [.26,.84,0,0], [1,.15,.02,0],
-  [.48,.14,.94,0], [.08,.12,.87,0], [0,.16,.68,0],
-  [0,.15,.06,.94], [.96,.33,0,.65], [0,.74,0,0],
+  // portrait, haze, night
+  [1,1,0], [.26,.84,0], [1,.15,.02],
+  [.48,.14,.94], [.08,.12,.87], [0,.16,.68],
+  [0,.15,.06], [.96,.33,0], [0,.74,0],
 ];
 
 export default function JourneyMotion() {
@@ -63,7 +63,7 @@ export default function JourneyMotion() {
     media.add({reduce:"(prefers-reduced-motion: reduce)",all:"all"}, context=>{
       const reduced = context.conditions?.reduce;
       const tl = gsap.timeline({paused:true,defaults:{duration:1,ease:"sine.inOut"}});
-      light.forEach(([opacity,haze,night,reflection],i)=>{
+      light.forEach(([opacity,haze,night],i)=>{
         if (!i) return;
         const at=i-1;
         tl.to(".portrait img",{opacity},at)
@@ -71,7 +71,6 @@ export default function JourneyMotion() {
           .to(".ash",{opacity:i===7 ? 1 : 0},at)
           .to(".haze",{opacity:haze},at)
           .to(".night",{opacity:night},at)
-          .to(".river",{opacity:reflection},at)
           .to(".dial",{opacity:[1,1,0,.48,.1,0,0,.55,.88][i]},at)
           .to(".dial svg",{opacity:[.12,1,.48,.7,.5,0,0,.86,.88][i]},at)
           .to(".numbers",{opacity:i===8||i===1?1:0},at)
@@ -197,7 +196,7 @@ export default function JourneyMotion() {
         main.style.setProperty("--journey",String(p/last));
         if (chapter !== active) { setCurrent(chapter); active = chapter; }
         if (reduced) return;
-        const {scale,x,y,roll,zoom,pan,tilt,angle,approach,equinox,glide} = cameraAt(p);
+        const {scale,x,y,roll,zoom,pan,tilt,angle,approach,equinox} = cameraAt(p);
         const phase = p - Math.floor(p);
         const pass = smooth(.21,.41,Math.min(phase,1-phase));
         const dark = smooth(2.31,2.67,p)*(1-smooth(5.31,5.67,p));
@@ -205,7 +204,6 @@ export default function JourneyMotion() {
         main.style.setProperty("--pass",String(pass));
         world.style.setProperty("--approach",String(approach));
         world.style.setProperty("--equinox",String(equinox));
-        world.style.setProperty("--glide",String(glide));
         world.style.setProperty("--sun-travel",String(smooth(1.18,1.97,p)));
         world.style.setProperty("--eclipse",String(.58*arc(p,1.17,1.55,1.91)));
         const reveal = smooth(1.08,1.63,p)*(1-smooth(2.2,2.69,p));
@@ -303,7 +301,7 @@ export default function JourneyMotion() {
         dial.style.removeProperty("--hour");
         dial.style.removeProperty("--hands");
         dial.style.transform = "";
-        for(const name of ["approach","equinox","glide","sun-travel","eclipse","backdrop","turn"]) world.style.removeProperty("--"+name);
+        for(const name of ["approach","equinox","sun-travel","eclipse","backdrop","turn"]) world.style.removeProperty("--"+name);
         world.classList.remove("crossing");
       };
     });
@@ -313,7 +311,6 @@ export default function JourneyMotion() {
   return <>
     <div className="world" ref={stage} aria-hidden="true" data-paused={paused} data-cinema={cinema}>
       <div className="valley"><Image src="/other-shore.png" alt="" fill preload sizes="120vw"/></div>
-      <River paused={paused}/>
       <div className="haze"/>
       <div className="sun"/>
       <div className="dusk"/>

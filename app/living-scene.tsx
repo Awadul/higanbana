@@ -3,11 +3,12 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
-import { fieldShot, silkShot } from "./camera";
+import { fieldShot, riverShot, silkShot } from "./camera";
 import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
 import { makePassage } from "./passage";
+import { makeRiver } from "./river";
 import { makePetal } from "./falling-petal";
 import { meadow, loosePetals } from "./meadow";
 
@@ -43,13 +44,14 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const veil = makeVeil();
   const passage = makePassage();
   const field = meadow();
+  const surface = makeRiver(main.querySelector<HTMLImageElement>(".valley img")!);
   const falling = makePetal(petal);
   const leaves = loosePetals(petal);
   // Silk and drifting petals are close to the lens. The meadow and the
   // original flower share a fixed world position during the pullback.
   const foreground = new THREE.Group();
   foreground.add(silk.mesh, veil.mesh, leaves.mesh, passage.mesh, veil.thread, falling.mesh);
-  scene.add(foreground, field.mesh);
+  scene.add(foreground, field.mesh, surface.mesh);
   const launch = new THREE.Vector3();
   const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
   lilies.forEach(({ group }) => scene.add(group));
@@ -107,7 +109,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const distance = p * 8;
     const shot = fieldShot(distance);
     const retreat = shot.pull;
-    const river = smoothstep(p, .626, .734);
+    const river = 1 - shot.wide;
     const returnHome = smoothstep(p, .869, 1);
     const macro = approach * (1 - retreat);
 
@@ -174,7 +176,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     veil.bend.z += 1.7;
     // Bank along the hem, then bring the point of contact toward frame centre.
     // Zoom around the moving subject so the push never crops the bud.
-    const zoom = shot.zoom * (1 + (narrow ? .24 : .34) * follow);
+    const { gust: updraft, sweep: crosswind } = riverShot(distance);
+    const zoom = shot.zoom * (1 + (narrow ? .24 : .34) * follow + .15 * updraft);
     const aimX = lerp(veil.bend.x, veil.bud.x, contact);
     const aimY = lerp(veil.bend.y, veil.bud.y, contact);
     camera.position.x = follow * aimX * (narrow ? .82 : .72);
@@ -182,7 +185,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     rim.intensity += follow * contact * 1.45 + fieldView * 1.25;
     key.position.x += 3.8 * bank;
     camera.rotation.z = bank * (narrow ? .105 : .18);
-    if (distance >= 4 && distance < 5.86) {
+    if (distance >= 4 && shot.wide > 0) {
       // Place the meadow around the original stem. Solve the camera centre
       // from its desired framing instead of sliding a second flower into view.
       const startX = closeX - .5;
@@ -206,15 +209,20 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       foreground.position.set(0,0,0);
       foreground.scale.setScalar(1);
     }
+    // Follow the crosswind, then level out above the water before contact.
+    camera.rotation.z += .074 * crosswind;
+    camera.position.x += (.044 * updraft + .04 * crosswind)*width/shot.zoom;
+    camera.position.y += (narrow ? .68 : .36)*updraft/shot.zoom;
     // Let the stalk disappear into the bank as the camera rises.
     bud.stem.scale.y = 1 - (narrow ? .94 : .62) * fieldView;
-    bud.group.localToWorld(launch.set(0,.32,0));
+    bud.group.localToWorld(launch.set(.36,.44,.28));
     foreground.worldToLocal(launch);
     falling.animate(time,distance,width,narrow,launch);
     if (camera.zoom !== zoom) {
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     }
+    surface.animate(distance,time,width,narrow,dirty || p !== lastProgress);
     renderer.render(scene, camera);
     lastProgress = p;
     dirty = false;
@@ -237,6 +245,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       object.geometry.dispose();
       object.material.dispose();
     });
+    surface.reflection.dispose();
     weave.dispose();
     petal.dispose();
     renderer.dispose();

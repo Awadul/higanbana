@@ -23,11 +23,22 @@ export function silkShot(distance: number) {
   return { follow, contact, bank };
 }
 
+export const touchdown = 5.94;
+
+export function riverShot(distance: number) {
+  const fall = smooth(5, touchdown, distance);
+  const dive = arc(distance, 5.06, 5.83, 6.6);
+  const gust = arc(distance, 5, 5.34, touchdown);
+  const sweep = Math.sin(fall * Math.PI) * Math.sin(fall * Math.PI * 2);
+  const clear = smooth(5.05, 5.84, distance);
+  return { fall, dive, gust, sweep, clear };
+}
+
 // Pull away fastest near the bloom, then settle above the ridge.
 export function fieldShot(distance: number) {
   const pull = smooth(4, 4.93, distance);
   const lift = arc(distance, 4, 4.41, 4.87);
-  const wide = 1 - smooth(5, 5.86, distance);
+  const wide = 1 - riverShot(distance).clear;
   const lens = .32;
   const zoom = 1 / (1 + (1/lens - 1) * pull * wide);
   return { pull, lift, wide, lens, zoom };
@@ -50,7 +61,7 @@ export function cameraAt(distance: number) {
   const sleeve = arc(distance,2,2.66,3.3);
   const { follow, bank } = silkShot(distance);
   const { lift } = fieldShot(distance);
-  const dive = arc(distance,5.02,5.74,6.6);
+  const { dive, sweep, gust } = riverShot(distance);
   const glide = arc(distance,6,6.46,7.15);
   return {
     scale: scale + .16*approach + .32*sleeve + .27*follow,
@@ -58,8 +69,8 @@ export function cameraAt(distance: number) {
     y: y + 3*approach - 8*sleeve + 5*bank,
     roll: roll - 2*approach + 9*sleeve - 6*bank,
     zoom: zoom + .13*approach + .095*follow - .036*lift + .5*dive + .22*glide,
-    pan: pan - 2*approach - 2*follow - 2.4*lift + 6*dive - 5*glide,
-    tilt: tilt + equinox + 1.5*bank + 2*lift - 11*dive + 5*glide,
+    pan: pan - 2*approach - 2*follow - 2.4*lift + 4*dive + 5*sweep - 5*glide,
+    tilt: tilt + equinox + 1.5*bank + 2*lift + 4*gust - 11*dive + 5*glide,
     angle, approach, equinox, glide,
   };
 }
@@ -79,6 +90,6 @@ export function waterPoint(chapter:number, narrow:boolean) {
   const bend = Math.sin(t*Math.PI);
   return {
     x: narrow ? .67-.05*t-.18*bend : .69-.015*t-.13*bend,
-    y: narrow ? .46+.04*t-.1*bend : .62+.1*t-.09*bend,
+    y: narrow ? .425+.04*t-.1*bend : .62+.1*t-.09*bend,
   };
 }

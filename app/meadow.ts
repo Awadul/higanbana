@@ -116,7 +116,7 @@ export function meadow() {
     mesh: group,
     animate(time: number, p: number, width: number, narrow: boolean, shot: ReturnType<typeof fieldShot>) {
       const arrive = smoothstep(shot.pull, .035, .76);
-      const leave = smoothstep(p, .635, .768);
+      const leave = 1 - shot.wide;
       const visible = arrive * (1 - leave);
       ground.visible = mesh.visible = visible > .001;
       bankMaterial.uniforms.uHeight.value = visible;
