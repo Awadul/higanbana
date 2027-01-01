@@ -22,6 +22,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     return;
   }
   const main = host.closest("main")!;
+  const world = host.closest<HTMLElement>(".world")!;
+  const mobile = window.matchMedia("(max-width:700px)");
   host.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 80);
@@ -53,6 +55,30 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const foreground = new THREE.Group();
   foreground.add(silk.mesh, veil.mesh, leaves.mesh, passage.mesh, veil.thread, falling.mesh);
   scene.add(foreground, field.mesh, surface.mesh);
+  // Apply the mobile text clearance in the existing framebuffer. The
+  // destination-out blend preserves premultiplied colour and alpha together.
+  const clearance = new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.ShaderMaterial({
+    uniforms:{ strength:{value:0} },
+    transparent:true, depthTest:false, depthWrite:false,
+    blending:THREE.CustomBlending, blendSrc:THREE.ZeroFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
+    vertexShader:`
+      varying vec2 point;
+      void main(){
+        point=vec2(uv.x,1.-uv.y);
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 point;
+      uniform float strength;
+      void main(){
+        float r=length((point-vec2(.02,.68))/vec2(.96,.28));
+        gl_FragColor=vec4(0.,0.,0.,strength*(1.-clamp((r-.66)/.23,0.,1.)));
+      }`,
+  }));
+  clearance.visible=false;
+  clearance.frustumCulled=false;
+  clearance.renderOrder=100;
+  scene.add(clearance);
   const launch = new THREE.Vector3();
   const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
   lilies.forEach(({ group }) => scene.add(group));
@@ -62,7 +88,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   let previousTick = 0, lastMotion = 0, samples = 0, missed = 0;
   let refresh = 1000/60, lastAdjustment = -Infinity;
   const idleTicks: number[] = [];
-  const resize = () => {
+  let viewportWidth = 0, pendingResize = false;
+  const resize = (settled = false) => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     surface.measure(w,h);
@@ -70,7 +97,11 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     narrow = width < 7 || (w <= 700 && width < 10);
     const ratio = quality * Math.min(window.devicePixelRatio || 1, 1.6, Math.sqrt(1500000/(w*h)));
     const x = Math.round(w*ratio), y = Math.round(h*ratio);
-    if (renderer.domElement.width !== x || renderer.domElement.height !== y) {
+    // A mobile toolbar can change height every tick of a swipe. Update
+    // projection immediately and size the backing store once at rest.
+    pendingResize = !settled && mobile.matches && viewportWidth === w;
+    viewportWidth = w;
+    if (!pendingResize && (renderer.domElement.width !== x || renderer.domElement.height !== y)) {
       renderer.setSize(x,y,false);
     }
     camera.right = width / 2;
@@ -78,7 +109,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     camera.updateProjectionMatrix();
     dirty = true;
   };
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(()=>resize());
   let cursor = .5, gust = 0;
   const breeze = (event: PointerEvent) => {
     if (paused.current) return;
@@ -86,6 +117,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     gust = THREE.MathUtils.clamp(gust + (event.movementX - event.movementY) * .044, -4, 4);
   };
   window.addEventListener("pointermove", breeze, { passive: true });
+  const cinemaChange = new MutationObserver(()=>{ dirty=true; });
+  cinemaChange.observe(world,{attributes:true,attributeFilter:["data-cinema"]});
   observer.observe(host);
   resize();
   let first = true, lastProgress = -1, lastWindPhase = -1;
@@ -97,6 +130,13 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const loop = Number(main.style.getPropertyValue("--loop"));
     const rewind = smoothstep(loop,0,1);
     const p = Number.parseFloat(main.style.getPropertyValue("--journey")) || 0;
+    const strength = mobile.matches && world.dataset.cinema==="false"
+      ? 1-Number(main.style.getPropertyValue("--pass")) : 0;
+    if (strength !== clearance.material.uniforms.strength.value) {
+      clearance.material.uniforms.strength.value = strength;
+      clearance.visible = strength > 0;
+    }
+    if (pendingResize && !loop && p === lastProgress && now-lastMotion>500) resize(true);
     if (texturesReady < 2 || lost || document.hidden || (!loop && paused.current && !dirty && p === lastProgress)) { last = now; return; }
     // Sample the display ticker before any idle draw is skipped. Never
     // reallocate the drawing buffer while the camera or replay is moving.
@@ -120,7 +160,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       if (samples >= 30 && now-lastAdjustment > 3000) {
         const change = missed > samples*.45 ? -.1 : missed < samples*.08 ? .1 : 0;
         const next = THREE.MathUtils.clamp(quality+change,.7,1);
-        if (Math.abs(next-quality) > .001) { quality = next; lastAdjustment = now; resize(); }
+        if (Math.abs(next-quality) > .001) { quality = next; lastAdjustment = now; resize(true); }
       }
       samples = missed = 0;
       if (!dirty && now-last < 31) return;
@@ -303,6 +343,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   return () => {
     gsap.ticker.remove(draw);
     observer.disconnect();
+    cinemaChange.disconnect();
     window.removeEventListener("pointermove", breeze);
     renderer.domElement.removeEventListener("webglcontextlost", contextLost);
     renderer.domElement.removeEventListener("webglcontextrestored", contextRestored);

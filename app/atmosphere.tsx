@@ -1,5 +1,7 @@
 "use client";
 
+import { memo } from "react";
+
 function Wheel({teeth, radius, speed, x=0, y=0}: {teeth:number; radius:number; speed:number; x?:number; y?:number}) {
   // A single compound path per material keeps the rotating layer small.
   function repeat(points: number[][], count: number) {
@@ -23,7 +25,7 @@ function Wheel({teeth, radius, speed, x=0, y=0}: {teeth:number; radius:number; s
   </svg>;
 }
 
-export function Clock() {
+export const Clock = memo(function Clock() {
   const roman = "XII I II III IV V VI VII VIII IX X XI".split(" ");
   return <div className="dial">
     <div className="clock-face">
@@ -78,7 +80,7 @@ export function Clock() {
     </div>
     <span className="hand short"/><span className="hand long"/><span className="pin"/><span className="watch-glare"/>
   </div>;
-}
+});
 
 // Two independently filtered streams of noise for wind and moving water.
 export function wind() {

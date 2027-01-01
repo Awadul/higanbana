@@ -25,7 +25,6 @@ main { position: relative; isolation: isolate; --journey: 0; --read: 0 }
   position: absolute; width: max(66vw, 75svh); aspect-ratio: 734/1068;
   top: -1.3vw; right: -3vw; transform-origin: 39% 28%;
   --portrait-mask: linear-gradient(90deg, transparent, #000 29%), linear-gradient(to top, transparent, #000 12%);
-  mask-composite: intersect;
   mix-blend-mode: multiply;
 }
 .dial { position: absolute; width: 79%; aspect-ratio: 1; left: 10.5%; top: 6.7%; border-radius: 50% }
@@ -269,7 +268,7 @@ html.lenis { scroll-behavior:auto }
 .portrait img { mask-image:linear-gradient(transparent .65%,black 1.1%) }
 @media (max-width:700px) {
   .night { background:linear-gradient(#24151baa,#100c12 65%) }
-  .world[data-cinema=false] .living-scene {
+  .world[data-cinema=false] .living-scene:not(.is-ready) {
     mask-image:radial-gradient(ellipse 96% 28% at 2% 68%,rgb(0 0 0 / var(--pass)) 66%,black 89%);
   }
 }
@@ -291,13 +290,15 @@ html.lenis { scroll-behavior:auto }
   background:#211b25;
   transform:translateX(calc(-113% + 226% * var(--sun-travel)));
 }
-.daybreak {
-  position:absolute; inset:0;
+.daybreak { position:absolute; inset:0; overflow:hidden; opacity:var(--eclipse) }
+.daybreak::before {
+  content:""; position:absolute; inset:0 auto 0 0; width:210%;
   background:linear-gradient(112deg,#302b46a8 18%,#92767575 43%,#f6dfbb 53%,#ffd29430 82%);
-  background-size:210% 100%;
-  background-position:calc(100% * var(--sun-travel)) 0;
-  opacity:var(--eclipse);
+  transform:translate3d(calc(-52.38095% * var(--sun-travel)),0,0);
 }
+.scroll-scene .daybreak::before { will-change:transform }
+.scroll-scene :is(.mist,.haze,.night,.dusk,.horizon) { will-change:opacity }
+.world:not(.crossing) .ash, .world.replaying .ash { display:none }
 /* The watch opens onto the hillside. Retain the figure as the paper fades. */
 /* Composite the paper separately so scrolling never rebuilds the blurred mask. */
 .portrait-art { position:absolute; inset:0; mask-image:var(--portrait-mask); mask-composite:intersect }
