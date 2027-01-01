@@ -10,7 +10,7 @@ import { useGSAP } from "@gsap/react";
 import { arc, cameraAt, smooth } from "./camera";
 import SilkCursor from "./silk-cursor";
 import LivingScene from "./living-scene";
-import { Clock, wind } from "./atmosphere";
+import { Clock } from "./atmosphere";
 import { chapters, number } from "./chapters";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -26,10 +26,11 @@ const light = [
 export default function JourneyMotion() {
   const stage = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
-  const sound = useRef<ReturnType<typeof wind> | null>(null);
+  const sound = useRef<HTMLAudioElement>(null);
   const [paused,setPaused] = useState(false);
   const [current,setCurrent] = useState(0);
   const [listening,setListening] = useState(false);
+  const [soundError,setSoundError] = useState(false);
   const [cinema,setCinema] = useState(false);
 
   useEffect(()=>{
@@ -37,16 +38,23 @@ export default function JourneyMotion() {
     window.addEventListener("keydown",escape);
     return () => {
       window.removeEventListener("keydown",escape);
-      void sound.current?.audio.close();
-      sound.current=null;
     };
   },[]);
-  useEffect(()=>{ sound.current?.change(current); },[current,listening]);
-  function toggleSound() {
-    const s = sound.current ??= wind();
-    if(listening) void s.audio.suspend();
-    else void s.audio.resume();
-    setListening(!listening);
+  async function toggleSound() {
+    const player = sound.current;
+    if (!player) return;
+    if (!player.paused) {
+      player.pause();
+      return;
+    }
+    setSoundError(false);
+    if (player.error) player.load();
+    try {
+      await player.play();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setSoundError(true);
+    }
   }
 
   useGSAP(()=>{
@@ -477,7 +485,11 @@ export default function JourneyMotion() {
           <path fill="currentColor" d={paused?"M20 17L31 24 20 31Z":"M19.5 18h2.5v12h-2.5zM26 18h2.5v12H26z"}/>
         </svg>
       </button>
-      <button className="sound" aria-label={listening?"Mute ambience":"Play ambience"} title="Wind and water" aria-pressed={listening} onClick={toggleSound}>
+      <audio ref={sound} src="/anju-higanbana.mp3" preload="none" loop
+        onPlay={()=>setListening(true)} onPause={()=>setListening(false)}
+        onError={()=>{ setListening(false); setSoundError(true); }}/>
+      <button className="sound" aria-label={soundError?"Retry music":listening?"Pause music":"Play music"}
+        title={soundError?"Music unavailable. Retry":"AnJu — HIGANBANA"} aria-pressed={listening} onClick={toggleSound}>
         {[5,12,19,10,15,6].map((h,i)=><i key={i} style={{height:listening?h:i%2?7:3,animationDelay:-i*.18+"s"}}/>)}
       </button>
       <button className="cinema" title="Cinematic view" aria-pressed={cinema} aria-label={cinema?"Restore story":"Hide text and navigation"} onClick={()=>setCinema(!cinema)}>

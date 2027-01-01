@@ -81,36 +81,3 @@ export const Clock = memo(function Clock() {
     <span className="hand short"/><span className="hand long"/><span className="pin"/><span className="watch-glare"/>
   </div>;
 });
-
-// Two independently filtered streams of noise for wind and moving water.
-export function wind() {
-  const audio = new AudioContext();
-  const noise = audio.createBuffer(1, audio.sampleRate*8, audio.sampleRate);
-  const channel = noise.getChannelData(0);
-  for(let i=0;i<channel.length;i++) channel[i] = Math.random()*2-1;
-  const source = audio.createBufferSource();
-  source.buffer = noise;
-  source.loop = true;
-  function layer(hz: number, rate: number, depth: number) {
-    const filter = audio.createBiquadFilter(), level = audio.createGain();
-    filter.type = "bandpass";
-    filter.frequency.value = hz;
-    const breeze = audio.createOscillator(), amount = audio.createGain();
-    breeze.frequency.value = rate;
-    amount.gain.value = depth;
-    breeze.connect(amount).connect(filter.frequency);
-    breeze.start();
-    level.gain.value = 0;
-    source.connect(filter).connect(level).connect(audio.destination);
-    return level.gain;
-  }
-  const low = layer(230,.093,98), high = layer(1460,.28,440);
-  source.start();
-  return {
-    audio,
-    change(chapter: number) {
-      low.setTargetAtTime(chapter===3 ? .31 : .16,audio.currentTime,.55);
-      high.setTargetAtTime(chapter===6 || chapter===7 ? .085 : .012,audio.currentTime,.6);
-    }
-  };
-}
