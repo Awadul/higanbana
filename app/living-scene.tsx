@@ -41,8 +41,9 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const weave = texture("/silk.png");
   const petal = texture("/petal.png");
   const silk = makeSilk(weave);
+  silk.mesh.material.forceSinglePass = true;
   const veil = makeVeil();
-  const passage = makePassage();
+  const passage = makePassage(host.clientWidth <= 700);
   const field = meadow();
   const surface = makeRiver(main.querySelector<HTMLImageElement>(".valley img")!);
   const falling = makePetal(petal);
@@ -61,10 +62,11 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
+    surface.measure(w,h);
     width = 10 * w / h;
     narrow = width < 7 || (w <= 700 && width < 10);
-    renderer.setPixelRatio(quality * Math.min(window.devicePixelRatio || 1, 1.6, 2200 / Math.max(w, h)));
-    renderer.setSize(w, h, false);
+    const ratio = quality * Math.min(window.devicePixelRatio || 1, 1.6, Math.sqrt(1500000/(w*h)));
+    renderer.setSize(Math.round(w*ratio), Math.round(h*ratio), false);
     camera.right = width / 2;
     camera.left = -width / 2;
     camera.updateProjectionMatrix();
@@ -80,6 +82,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   window.addEventListener("pointermove", breeze, { passive: true });
   observer.observe(host);
   resize();
+  let lastMotion = 0, lastLoop = 0;
   let first = true, lastProgress = -1, lastWindPhase = -1;
   // Render after Lenis and ScrollTrigger have advanced the camera this frame.
   function draw() {
@@ -90,11 +93,17 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     if (texturesReady < 2 || lost || document.hidden || (!loop && paused.current && !dirty && p === lastProgress)) { last = now; return; }
     // Keep the silk in the same animation frame as scroll-driven text.
     // Once the camera rests, only the wind needs to keep rendering.
-    if (!loop && !dirty && p === lastProgress && now - last < 1000 / 48) return;
+    // Hold the 3D layers on the same pose as the paced clock and replay.
+    if (!dirty && p === lastProgress && loop === lastLoop) {
+      if (loop || (p*8 > .05 && p*8 < 1.74 && now-lastMotion < 100)) return;
+    }
+    lastLoop = loop;
+    if (loop || dirty || p !== lastProgress) lastMotion = now;
+    else if (now - last < (now-lastMotion > 350 ? 31 : 15)) return;
     // Drop the WebGL pixel budget only after sustained missed frames.
     // Keep typography at native resolution and avoid resizing on each swipe.
-    if (!dirty && !paused.current && p !== lastProgress && quality > .7) {
-      slowFrames = Math.max(0,slowFrames + (now-last > 39 ? 1 : -2));
+    if (!dirty && !paused.current && (loop || p !== lastProgress) && quality > .7) {
+      slowFrames = Math.max(0,slowFrames + (now-last > 26 ? 1 : -2));
       if (slowFrames >= 10) {
         quality = Math.max(.7,quality-.15);
         slowFrames = 0;
@@ -139,11 +148,11 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const [opening, bud] = lilies;
     const heroX = narrow ? .87 + gather * .23 : .815 - .066 * gather;
     const heroY = narrow ? .818 - .086 * gather : .875 - .072 * gather;
-    opening.group.visible = sweep < 1 || loop > 0;
+    opening.group.visible = sweep < 1 || loop > .32;
     if (opening.group.visible) {
       opening.group.position.set((heroX + .115*sunset + .51 * sweep - .5) * width, (.5 - heroY - .087*sunset - .58 * sweep) * 10, 2);
       opening.group.scale.setScalar((1-.29*sunset)*(narrow ? Math.min(width, 6) * .126 : Math.min(width * .073, 1.16)));
-      opening.animate(.48 + .42 * gather, time, .15 * gather);
+      if (!loop) opening.animate(.48 + .42 * gather, time, .15 * gather);
     }
     const tablet = !narrow && width < 12.5;
     const release = 1 - shot.wide;
@@ -177,7 +186,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     }
     const open = smoothstep(distance, 3.46, 4.02);
     const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(distance, 7.55, 8);
-    bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
+    bud.group.visible = bud.group.scale.x > .0001;
+    if (!loop && bud.group.visible) bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
     // Carry the same bloom down to the small second stem on the cover.
     if (loop > 0) {
       const drift = smoothstep(loop,.04,.94);
@@ -189,7 +199,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       bud.animate(1-.84*drift,time,lerp(-.12,-.24,drift));
       opening.group.position.set((narrow ? .37 : .315)*width,narrow ? -3.18 : -3.75,2);
       opening.group.scale.multiplyScalar(smoothstep(loop,.32,.94));
-      opening.animate(.48,time,0);
+      if (opening.group.visible) opening.animate(.48,time,0);
       rim.intensity -= .7*rewind;
       key.position.x += rewind;
     }
@@ -263,7 +273,12 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     renderer.render(scene, camera);
     lastProgress = p;
     dirty = false;
-    if (first) { host.classList.add("is-ready"); first = false; }
+    if (first) {
+      host.classList.add("is-ready");
+      first = false;
+      // Prepare materials for later chapters before they enter the frame.
+      void renderer.compileAsync(scene, camera);
+    }
   }
   const contextLost = (event: Event) => { event.preventDefault(); lost = true; host.classList.remove("is-ready"); };
   const contextRestored = () => { lost = false; dirty = true; first = true; };

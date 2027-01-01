@@ -1,8 +1,11 @@
 "use client";
 
-function Wheel({teeth, radius, speed}: {teeth:number; radius:number; speed:number}) {
+function Wheel({teeth, radius, speed, x=0, y=0}: {teeth:number; radius:number; speed:number; x?:number; y?:number}) {
   const pitch = 360/teeth;
-  return <g style={{transform:"rotate(calc(var(--angle) * "+speed+"))"}}>
+  const r = radius+5;
+  return <svg className="gear" viewBox={[-r,-r,2*r,2*r].join(" ")} fill="none"
+    style={{left:(50+(x-r)/4)+"%",top:(50+(y-r)/4)+"%",width:r/2+"%",
+      transform:"rotate(calc(var(--angle) * "+speed+"))"}}>
     <circle r={radius-4} stroke="url(#brass)" strokeWidth="7"/>
     {Array.from({length:teeth},(_,i)=>
       <path key={i} transform={"rotate("+i*pitch+")"} d={"M-2 "+(1-radius)+"l.6 -5h2.8l.6 5"} fill="#ba8752" stroke="#674428" strokeWidth=".45"/>)}
@@ -10,13 +13,14 @@ function Wheel({teeth, radius, speed}: {teeth:number; radius:number; speed:numbe
       <path key={i} transform={"rotate("+i*60+")"} d={"M-5 0L-2 "+(6-radius)+"h4L5 0Z"} fill="url(#brass)" stroke="#765139" strokeWidth=".6"/>)}
     <circle r="10" fill="url(#brass)" stroke="#3d231d"/>
     <circle r="5" fill="#392424" stroke="#ffe8be"/>
-  </g>;
+  </svg>;
 }
 
 export function Clock() {
   const roman = "XII I II III IV V VI VII VIII IX X XI".split(" ");
   return <div className="dial">
-    <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor">
+    <div className="clock-face">
+    <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor" style={{opacity:"var(--approach)"}}>
       <defs>
         <linearGradient id="brass" x2=".82" y2="1">
           {["#563423","#d39458","#fff0c8","#906039","#4b2e23","#dfa766","#fff5d5","#70452e"].map((color,i)=>
@@ -26,40 +30,45 @@ export function Clock() {
           <stop stopColor="#fffaf0"/><stop offset=".76" stopColor="#e9d8bd"/><stop offset="1" stopColor="#9b6946"/>
         </radialGradient>
       </defs>
-      <g style={{opacity:"var(--approach)"}}>
+      <g>
         <circle r="193" fill="url(#enamel)" stroke="url(#brass)" strokeWidth="13"/>
         <circle r="184" stroke="#50352c" strokeWidth=".8"/>
         <circle r="148" stroke="url(#brass)" strokeWidth="3"/>
         <circle r="114" fill="#271c1a" stroke="url(#brass)" strokeWidth="6"/>
         <circle r="104" stroke="#966743" strokeDasharray=".6 2" strokeWidth="7"/>
-        <g transform="translate(-61 44)"><Wheel radius={28} teeth={20} speed={-1.6}/></g>
-        <g transform="translate(48 -65)"><Wheel radius={34} teeth={24} speed={-4/3}/></g>
-        <g transform="translate(54 50)"><Wheel radius={25} teeth={18} speed={-16/9}/></g>
-        <g className="watch-balance" stroke="url(#brass)">
-          <circle cx="48" cy="-65" r="20" strokeWidth="2"/>
-          <path d="M28 -65H68" strokeWidth="3"/>
-          <circle cx="48" cy="-65" r="4" fill="#8a1815"/>
-        </g>
-        <Wheel radius={45} teeth={32} speed={1}/>
         <circle r="119" stroke="#946741"/>
         <circle r="125" stroke="#aa805e" strokeWidth="2" strokeDasharray=".6 3.327"/>
       </g>
+    </svg>
+    <div className="movement">
+        <Wheel x={-61} y={44} radius={28} teeth={20} speed={-1.6}/>
+        <Wheel x={48} y={-65} radius={34} teeth={24} speed={-4/3}/>
+        <Wheel x={54} y={50} radius={25} teeth={18} speed={-16/9}/>
+        <svg viewBox="-200 -200 400 400" fill="none" className="watch-balance" stroke="url(#brass)">
+          <circle cx="48" cy="-65" r="20" strokeWidth="2"/>
+          <path d="M28 -65H68" strokeWidth="3"/>
+          <circle cx="48" cy="-65" r="4" fill="#8a1815"/>
+        </svg>
+        <Wheel radius={45} teeth={32} speed={1}/>
+    </div>
+    <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor">
       <circle r="197" strokeWidth=".6" />
       <circle r="188" strokeWidth="2" strokeDasharray=".6 3.337" />
       <circle r="150" strokeWidth=".4" />
-      <g className="escapement" stroke="#81231e">
+    </svg>
+    <svg viewBox="-200 -200 400 400" fill="none" className="escapement" stroke="#81231e">
         <circle r="141" strokeDasharray="1 13.765" strokeWidth="6"/>
         <circle r="134" strokeWidth=".6"/>
         <path d="M0 -134 A134 134 0 0 1 134 0" strokeWidth="2"/>
         <circle cy="-134" r="3" fill="#ad211b"/>
-      </g>
-      <g className="numbers">
+    </svg>
+    <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor" className="numbers">
         {roman.map((n,i)=><g key={n} transform={`rotate(${i*30})`}>
           <path d="M0 -196v12" />
           <text y="-162" textAnchor="middle" fill="currentColor" stroke="none">{n}</text>
         </g>)}
-      </g>
     </svg>
+    </div>
     <span className="hand short"/><span className="hand long"/><span className="pin"/>
   </div>;
 }

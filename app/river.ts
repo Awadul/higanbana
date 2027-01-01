@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { crossingShot, smooth, touchdown, waterPoint } from "./camera";
+import { cameraAt, crossingShot, smooth, touchdown, waterPoint } from "./camera";
 
 // Render the current valley crop on the same frame as the falling petal.
 // Coordinates run down from the top of the viewport, in units of its height.
@@ -108,6 +108,13 @@ export function makeRiver(image: HTMLImageElement) {
   mesh.renderOrder = -6;
   let hit: number | null = null;
   let src = "";
+  const valley = image.parentElement!;
+  let vw=0, vh=0, left=0, top=0, viewWidth=0, viewHeight=0;
+  function measure(w:number,h:number) {
+    viewWidth=w; viewHeight=h;
+    vw=valley.offsetWidth; vh=valley.offsetHeight;
+    left=valley.offsetLeft; top=valley.offsetTop;
+  }
   function animate(distance:number, time:number, width:number, narrow:boolean, changed:boolean) {
     if (distance < touchdown) hit = null;
     else if (hit === null) hit = time;
@@ -120,12 +127,14 @@ export function makeRiver(image: HTMLImageElement) {
     }
     const aspect = width/10;
     if (changed) {
-      const rect = image.getBoundingClientRect();
-      const scale = Math.max(rect.width/image.naturalWidth, rect.height/image.naturalHeight);
+      // Apply the valley's CSS transform about its 60% 70% origin
+      // without forcing layout after ScrollTrigger writes its styles.
+      const {zoom,pan,tilt} = cameraAt(distance);
+      const scale = zoom*Math.max(vw/image.naturalWidth,vh/image.naturalHeight);
       const w = image.naturalWidth*scale, h = image.naturalHeight*scale;
-      const view = image.closest(".world")!.getBoundingClientRect();
-      uniforms.crop.value.set(.5+(view.left-rect.left-rect.width/2)/w,
-        .5+(view.top-rect.top-rect.height/2)/h,view.width/w,view.height/h);
+      const cx = left + vw*(.6-.1*zoom+pan/100);
+      const cy = top + vh*(.7-.2*zoom+tilt/100);
+      uniforms.crop.value.set(.5-cx/w,.5-cy/h,viewWidth/w,viewHeight/h);
     }
     const at = waterPoint(distance,narrow);
     const { close: glide, travel, turn, landing, size } = crossingShot(distance);
@@ -145,5 +154,5 @@ export function makeRiver(image: HTMLImageElement) {
     uniforms.approach.value = smooth(5.72,touchdown,distance);
     uniforms.petalSize.value = (narrow ? .62 : 1)*size*(1+.78*glide);
   }
-  return { mesh, animate, reflection, figure };
+  return { mesh, animate, measure, reflection, figure };
 }

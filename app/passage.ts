@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 // The camera skims the black sleeve between the equinox and the thorn.
-export function makePassage() {
+export function makePassage(compact: boolean) {
   const mesh = new THREE.Group();
   const clock = { value: 0 };
   const travel = { value: 0 };
@@ -93,7 +93,9 @@ export function makePassage() {
       uniforms: { clock, travel, width, seed, drift, gust, exposure, twist, gauze: { value: gauze } },
     });
     material.forceSinglePass = true;
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, gauze ? 104 : 196, gauze ? 64 : 160), material);
+    const columns = compact ? (gauze ? 68 : 128) : (gauze ? 104 : 196);
+    const rows = compact ? (gauze ? 44 : 104) : (gauze ? 64 : 160);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, columns, rows), material);
     panel.renderOrder = 20 - gauze;
     panel.frustumCulled = false;
     mesh.add(panel);

@@ -67,13 +67,13 @@ export default function JourneyMotion() {
       light.forEach(([opacity,haze,night],i)=>{
         if (!i) return;
         const at=i-1;
-        tl.to(".portrait img",{opacity},at)
+        tl.to(".portrait-art",{opacity},at)
           .to(".hair",{opacity:i<3 ? .8 : 0},at)
           .to(".ash",{opacity:i===7 ? 1 : 0,duration:i===7 ? .22:1},at+(i===7 ? .78:0))
           .to(".haze",{opacity:haze},at)
           .to(".night",{opacity:night},at)
           .to(".dial",{opacity:[1,1,0,.48,.1,0,0,.55,.88][i],duration:i===7 ? .18:1},at+(i===7 ? .82:0))
-          .to(".dial svg",{opacity:[.12,1,.48,.7,.5,0,0,.86,.88][i]},at)
+          .to(".clock-face",{opacity:[.12,1,.48,.7,.5,0,0,.86,.88][i]},at)
           .to(".numbers",{opacity:i===8||i===1?1:0},at)
           .to(".mist",{opacity:[1,1,.9,.04,.05,.12,.72,.87,1][i]},at)
           .to(".dusk",{opacity:[0,0,.22,.11,.08,.28,.7,.28,0][i]},at)
@@ -82,8 +82,8 @@ export default function JourneyMotion() {
 
       // One extra interval beyond the scroll range returns to the cover.
       tl.to(".numbers",{opacity:0,duration:.46},8.12)
-        .to(".dial svg",{opacity:.12,duration:.52},8.32)
-        .to(".portrait img",{opacity:1,duration:.48},8.33)
+        .to(".clock-face",{opacity:.12,duration:.52},8.32)
+        .to(".portrait-art",{opacity:1,duration:.48},8.33)
         .to(".hair",{opacity:.8,duration:.36},8.55)
         .to(".haze",{opacity:1,duration:.72},8.16);
       let replay: gsap.core.Tween | undefined;
@@ -92,7 +92,23 @@ export default function JourneyMotion() {
         prevent:node=>node===menu.current,
         virtualScroll:()=>!menu.current?.open,
       });
-      const tick = (seconds:number)=>lenis?.raf(seconds*1000);
+      // Carry fractional refresh intervals forward instead of rounding every
+      // frame up to the next display refresh. Never queue catch-up frames.
+      let pendingPose: number | undefined;
+      let nextFrame = 0;
+      function due(interval: number) {
+        const now = performance.now();
+        if (now < nextFrame) return false;
+        nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
+        return true;
+      }
+      const tick = (seconds:number)=>{
+        lenis?.raf(seconds*1000);
+        if (pendingPose !== undefined && !replay && due(box.narrow ? 44 : 33)) {
+          paint(pendingPose);
+          pendingPose = undefined;
+        }
+      };
       if (lenis) {
         main.classList.add("scroll-scene");
         gsap.ticker.add(tick,false,true);
@@ -105,12 +121,15 @@ export default function JourneyMotion() {
       function restart() {
         if (!lenis || replay) return;
         lenis.stop();
+        pendingPose = undefined;
+        nextFrame = 0;
         const clock = {t:0};
         const start = Number(main.style.getPropertyValue("--journey"))*last;
         const settle = start < last-.001 ? .14 : 0;
         const from = cameraAt(last), to = cameraAt(0);
         const mix = gsap.utils.interpolate;
         const render = () => {
+          if (clock.t < 1 && !due(box.narrow ? 45 : 36)) return;
           if (clock.t < settle) return paint(mix(start,last,smooth(0,settle,clock.t)));
           const t = (clock.t-settle)/(1-settle);
           const turn = smooth(0,.94,t), push = arc(t,0,.435,1);
@@ -123,6 +142,7 @@ export default function JourneyMotion() {
           world.style.setProperty("--approach",String(.65*push));
           world.style.setProperty("--sun-travel",String(1-turn));
           world.classList.toggle("crossing",t<.32);
+          dial.classList.toggle("winding",push>0);
           dial.style.setProperty("--enamel",String(1-reveal));
           world.classList.add("replaying");
           dial.style.setProperty("--angle",(14+346*turn)+"deg");
@@ -269,6 +289,7 @@ export default function JourneyMotion() {
         world.classList.toggle("crossing", p>=5.6);
         portrait.style.transform = "translate3d("+x+"%,"+y+"%,0) rotate("+roll+"deg) scale("+scale+")";
         valley.style.transform = "translate3d("+pan+"%,"+tilt+"%,0) scale("+zoom+")";
+        dial.classList.toggle("winding",approach>0);
         dial.style.setProperty("--angle",angle+"deg");
         if (p<=0 || p>=2.8) {
           sun.style.removeProperty("--sun-x");
@@ -329,7 +350,8 @@ export default function JourneyMotion() {
         acts.forEach((act,i)=>{
           const delta = i-p;
           const opacity = 1-smooth(.14,.5,Math.abs(delta));
-          act.inert = opacity < .1;
+          if (!opacity && act.style.opacity==="0" && act.inert) return;
+          if (act.inert !== (opacity < .1)) act.inert = opacity < .1;
           act.style.opacity = String(opacity);
           act.style.pointerEvents = opacity < .1 ? "none" : "";
           // Keep the anchors in document flow. Only move their fixed titles.
@@ -342,6 +364,12 @@ export default function JourneyMotion() {
         const i = Math.max(0,offsets.findLastIndex(top=>top<=scroll));
         const start = offsets[i];
         const p = i===last ? last : i+Math.max(0,(scroll-start)/(offsets[i+1]-start));
+        if (lenis && p > .05 && p < 1.74) {
+          pendingPose = p;
+          return;
+        }
+        pendingPose = undefined;
+        nextFrame = 0;
         paint(p);
       }
       ScrollTrigger.create({trigger:main,start:"top top",end:"bottom bottom",
@@ -370,6 +398,7 @@ export default function JourneyMotion() {
         portrait.style.transform = valley.style.transform = "";
         sun.style.removeProperty("--sun-x");
         sun.style.removeProperty("--sun-y");
+        dial.classList.remove("winding");
         dial.style.removeProperty("--angle");
         dial.style.removeProperty("--hour");
         dial.style.removeProperty("--hands");
@@ -391,7 +420,9 @@ export default function JourneyMotion() {
       <div className="horizon"/>
       <div className="homecoming"><Image src="/homecoming.png" alt="" fill unoptimized loading="eager"/></div>
       <div className="portrait">
-        <Image src="/red-spider-lily.jpg" alt="" fill preload unoptimized/>
+        <div className="portrait-art">
+          <Image src="/red-spider-lily.jpg" alt="" fill preload unoptimized/>
+        </div>
         <svg className="hair" viewBox="0 0 734 1068" fill="none" stroke="#181820">
           {Array.from({length:12},(_,i)=><path key={i} style={{animationDelay:-i*.61+"s"}} opacity=".55"
             d={`M281 226 Q342 ${274+i*3} 401 ${249+i*2} T${492+i*5} ${264+i*4} Q576 ${360-i*5} 613 ${235-i*9}`} strokeWidth={i%3===0?1.8:.7}/>)}
