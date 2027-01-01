@@ -215,7 +215,8 @@ dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; positi
 @media (max-aspect-ratio: 4/5) {
   .homecoming { width:min(37svh,78vw); left:60%; bottom:50% }
 }
-.crossing .portrait { mask-image:none; mix-blend-mode:normal }
+.crossing:not(.replaying) .portrait { mask-image:none }
+.crossing .portrait { mix-blend-mode:normal }
 .dial { --hour:206deg }
 .short { transform:rotate(var(--hour)) }
 .dialog-clock { position:absolute; width:80%; top:13%; right:-39%; color:#912d22; opacity:.2; pointer-events:none; rotate:calc(var(--read)*320deg); transition:rotate 1s }
@@ -377,9 +378,11 @@ html.lenis { scroll-behavior:auto }
   .track .scrubbing .spindle { scale:1.18 }
 }
 
-.crossing .dial {
+.crossing .dial::before {
+  content:""; position:absolute; inset:0; border-radius:50%; z-index:-1;
+  opacity:var(--enamel,1);
   background:radial-gradient(circle closest-side,#fff9ee 82%,#ebdcc9 95%,#a27d58 98%,#422918 99%,transparent);
 }
-.crossing .dial svg { transform:none }
+.crossing .dial svg, .replaying .dial svg { transform:none }
 .crossing .short { height:4px }
 .crossing .long { height:2px }

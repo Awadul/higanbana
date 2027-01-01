@@ -84,8 +84,10 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   // Render after Lenis and ScrollTrigger have advanced the camera this frame.
   function draw() {
     const now = performance.now();
+    const loop = Number(main.style.getPropertyValue("--loop"));
+    const rewind = smoothstep(loop,0,1);
     const p = Number.parseFloat(main.style.getPropertyValue("--journey")) || 0;
-    if (texturesReady < 2 || lost || document.hidden || (paused.current && !dirty && p === lastProgress)) { last = now; return; }
+    if (texturesReady < 2 || lost || document.hidden || (!loop && paused.current && !dirty && p === lastProgress)) { last = now; return; }
     // Keep the silk in the same animation frame as scroll-driven text.
     // Once the camera rests, only the wind needs to keep rendering.
     if (!dirty && p === lastProgress && now - last < 1000 / 48) return;
@@ -116,7 +118,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     if (lastProgress >= 0 && dt) {
       gust = THREE.MathUtils.clamp(gust * Math.exp(-4 * dt) + (p-lastProgress)*32, -4, 4);
     }
-    silk.animate(dt, p, width, narrow, cursor, gust);
+    silk.animate(dt, p-rewind, width, narrow, cursor, gust);
     veil.animate(time, p, width, narrow);
     passage.animate(time, p, width, gust);
     const fieldView = retreat * (1 - river);
@@ -135,7 +137,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const [opening, bud] = lilies;
     const heroX = narrow ? .87 + gather * .23 : .815 - .066 * gather;
     const heroY = narrow ? .818 - .086 * gather : .875 - .072 * gather;
-    opening.group.visible = sweep < 1;
+    opening.group.visible = sweep < 1 || loop > 0;
     if (opening.group.visible) {
       opening.group.position.set((heroX + .115*sunset + .51 * sweep - .5) * width, (.5 - heroY - .087*sunset - .58 * sweep) * 10, 2);
       opening.group.scale.setScalar((1-.29*sunset)*(narrow ? Math.min(width, 6) * .126 : Math.min(width * .073, 1.16)));
@@ -174,6 +176,21 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const open = smoothstep(distance, 3.46, 4.02);
     const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(distance, 7.62, 8);
     bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
+    // Carry the same bloom down to the small second stem on the cover.
+    if (loop > 0) {
+      const drift = smoothstep(loop,.04,.94);
+      const lift = Math.sin(Math.PI*drift);
+      const coverSize = narrow ? Math.min(width,5.85)*.123 : Math.min(width*(tablet ? .069 : .077),1.35)*.47;
+      bud.group.position.x = lerp(bud.group.position.x, (narrow ? .74 : .135+(tablet ? .156 : 0))*width,drift)-.09*width*lift;
+      bud.group.position.y = lerp(bud.group.position.y,narrow ? -7.2 : -4.71,drift)+.65*lift;
+      bud.group.scale.setScalar(lerp(bud.group.scale.x,coverSize,drift));
+      bud.animate(1-.84*drift,time,lerp(-.12,-.24,drift));
+      opening.group.position.set((narrow ? .37 : .315)*width,narrow ? -3.18 : -3.75,2);
+      opening.group.scale.multiplyScalar(smoothstep(loop,.32,.94));
+      opening.animate(.48,time,0);
+      rim.intensity -= .7*rewind;
+      key.position.x += rewind;
+    }
     // The local throat moves with the flower's bend, scale and rotation.
     bud.group.localToWorld(veil.bud.set(0, .32, 0));
     const swing = Math.sin(1.37*time + (distance-3)*6);

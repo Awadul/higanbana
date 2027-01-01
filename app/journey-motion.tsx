@@ -80,6 +80,13 @@ export default function JourneyMotion() {
           .to(".sun",{opacity:[0,0,1,.05,0,.62,.9,.57,0][i]},at);
       });
 
+      // One extra interval beyond the scroll range returns to the cover.
+      tl.to(".numbers",{opacity:0,duration:.46},8.12)
+        .to(".dial svg",{opacity:.12,duration:.52},8.32)
+        .to(".portrait img",{opacity:1,duration:.48},8.33)
+        .to(".hair",{opacity:.8,duration:.36},8.55)
+        .to(".haze",{opacity:1,duration:.72},8.16);
+      let replay: gsap.core.Tween | undefined;
       const lenis = reduced ? null : new Lenis({
         lerp:.115, smoothWheel:true, syncTouch:false,
         prevent:node=>node===menu.current,
@@ -95,7 +102,52 @@ export default function JourneyMotion() {
       const trigger = main.querySelector<HTMLButtonElement>(".chapters")!;
       const closeButton = dialog.querySelector("button")!;
       let pending: HTMLElement | null = null;
+      function restart() {
+        if (!lenis || replay) return;
+        lenis.stop();
+        const clock = {t:0};
+        const start = Number(main.style.getPropertyValue("--journey"))*last;
+        const settle = start < last-.001 ? .14 : 0;
+        const from = cameraAt(last), to = cameraAt(0);
+        const mix = gsap.utils.interpolate;
+        const render = () => {
+          if (clock.t < settle) return paint(mix(start,last,smooth(0,settle,clock.t)));
+          const t = (clock.t-settle)/(1-settle);
+          const turn = smooth(0,.94,t), push = arc(t,0,.435,1);
+          const reveal = smooth(.27,.65,t);
+          tl.time(last+t);
+          main.style.setProperty("--loop",String(t));
+          main.style.setProperty("--read",String(1-turn));
+          world.style.setProperty("--turn",String(1-turn));
+          world.style.setProperty("--approach",String(.65*push));
+          world.style.setProperty("--sun-travel",String(1-turn));
+          world.classList.toggle("crossing",t<.65);
+          dial.style.setProperty("--enamel",String(1-reveal));
+          world.classList.add("replaying");
+          dial.style.setProperty("--angle",(14+346*turn)+"deg");
+          dial.style.setProperty("--hour",(90+116*turn)+"deg");
+          dial.style.opacity = String(.77+.23*smooth(0,.3,t));
+          dial.style.transform = "none";
+          portrait.style.transform = "translate3d("+((1-turn)*from.x-14*push)+"%,"+((1-turn)*from.y-2*push)+"%,0) rotate("+(-6*push)+"deg) scale("+(mix(from.scale,to.scale,turn)+.66*push)+")";
+          valley.style.transform = "translate3d("+(from.pan*(1-turn)-4*push)+"%,"+(from.tilt*(1-turn))+"%,0) scale("+(mix(from.zoom,to.zoom,turn)+.2*push)+")";
+          acts[last].style.opacity = String(1-smooth(0,.25,t));
+          acts[0].style.opacity = String(smooth(.63,.97,t));
+          panels[0].style.transform = "translateY("+(4*(1-smooth(.62,1,t)))+"svh)";
+          if (t>.46 && active!==0) { active=0; setCurrent(0); }
+        };
+        replay = gsap.to(clock,{t:1,duration:2.55,ease:"none",onUpdate:render,onComplete:()=>{
+          replay=undefined;
+          main.style.removeProperty("--loop");
+          world.classList.remove("replaying"); dial.style.removeProperty("--enamel");
+          lenis.scrollTo(0,{immediate:true,force:true});
+          lenis.start();
+          paint(0);
+          history.replaceState(null,"","#top");
+          acts[0].querySelector("a")?.focus({preventScroll:true});
+        }});
+      }
       function visit(target: HTMLElement) {
+        if (replay) replay.progress(1);
         const hash = "#"+target.id;
         if (location.hash!==hash) history.pushState(null,"",hash);
         if (!lenis) return target.scrollIntoView({behavior:"instant"});
@@ -116,6 +168,7 @@ export default function JourneyMotion() {
         .fromTo(dialog.querySelector(".dialog-clock"),{rotate:-28},{rotate:0,duration:.56,ease:"power2.out"},.1)
         .fromTo(dialog.querySelectorAll("a"),{x:22,opacity:0},{x:0,opacity:1,duration:.26,stagger:.024,ease:"power2.out"},.2);
       function openMenu() {
+        replay?.progress(1);
         pending = null;
         lenis?.stop();
         if (!dialog.open) dialog.showModal();
@@ -146,7 +199,8 @@ export default function JourneyMotion() {
           closeMenu();
         } else if (lenis) {
           event.preventDefault();
-          visit(target);
+          if (target===main && acts[last].contains(link)) restart();
+          else visit(target);
         }
       }
       trigger.addEventListener("click",openMenu);
@@ -283,6 +337,7 @@ export default function JourneyMotion() {
         });
       }
       function update(scroll:number) {
+        if (replay) return;
         const i = Math.max(0,offsets.findLastIndex(top=>top<=scroll));
         const start = offsets[i];
         const p = i===last ? last : i+Math.max(0,(scroll-start)/(offsets[i+1]-start));
@@ -292,6 +347,9 @@ export default function JourneyMotion() {
         onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll());}});
       update(window.scrollY);
       return ()=>{
+        replay?.kill();
+        main.style.removeProperty("--loop");
+        world.classList.remove("replaying"); dial.style.removeProperty("--enamel");
         rail.removeEventListener("pointerdown",grab);
         rail.removeEventListener("pointermove",scrub);
         rail.removeEventListener("lostpointercapture",release);
