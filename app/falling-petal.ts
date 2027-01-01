@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { riverShot, smooth, touchdown, waterPoint } from "./camera";
+import { crossingShot, riverShot, smooth, touchdown, waterPoint } from "./camera";
 import { petalUV } from "./spider-lily";
 
 const { sin, cos, PI } = Math;
@@ -37,8 +37,7 @@ export function makePetal(map: THREE.Texture) {
     const { fall, gust, sweep } = riverShot(distance);
     const release = smooth(5, 5.19, distance);
     const rest = smooth(5.73, touchdown, distance);
-    const glide = smooth(6,7.23,distance);
-    const fade = 1 - smooth(6.96,7.23,distance);
+    const { travel, close, turn, size: afloat } = crossingShot(distance);
     const at = waterPoint(distance, narrow);
     const wind = sin(time * 1.28 + distance * 10);
     // Transfer from the rotating flower to the wind before the bank recedes.
@@ -49,13 +48,13 @@ export function makePetal(map: THREE.Texture) {
     const y = lerp(startY,at.y,descent*descent)
       - gust * ((narrow ? .062 : .28) + .015*wind) - .055*sin(PI*descent);
     const size = (narrow ? .78 : 1.25) * smooth(5,5.14,distance)
-      * (1 + 1.07*gust + .38*sin(fall*PI)) * (1 - .84*glide);
+      * (1 + 1.07*gust + .38*sin(fall*PI)) * afloat;
     mesh.position.set((x-.5)*width,(.5-y)*10,6.2 + 2.6*gust);
-    mesh.scale.setScalar(Math.max(.00001,size*fade));
+    mesh.scale.setScalar(Math.max(.00001,size));
     mesh.rotation.set(
-      (1-rest)*(.38 + .68 * cos(fall*9.8)) + .07 * glide * wind,
+      (1-rest)*(.38 + .68 * cos(fall*9.8)) + .09 * travel * wind + .22*close,
       lerp(.35 + 3.14*fall + .27*wind, PI + 1.05,rest) + .05*wind*rest,
-      lerp(-.34 - 4.53*fall + .46*sweep,-PI*1.5 + .065,rest) + .19*glide + .035*wind,"ZXY",
+      lerp(-.34 - 4.53*fall + .46*sweep,-PI*1.5 + .065,rest) + .29*travel + .32*turn + .035*wind,"ZXY",
     );
   }
   return { mesh, animate };

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
-import { fieldShot, riverShot, silkShot } from "./camera";
+import { crossingShot, fieldShot, riverShot, silkShot } from "./camera";
 import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
@@ -110,7 +110,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const shot = fieldShot(distance);
     const retreat = shot.pull;
     const river = 1 - shot.wide;
-    const returnHome = smoothstep(p, .869, 1);
+    const returnHome = smoothstep(distance, 7.16, 7.62);
     const macro = approach * (1 - retreat);
 
     if (lastProgress >= 0 && dt) {
@@ -149,7 +149,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const moveUp = smoothstep(distance, 2.64, 3.56);
     const moveIn = smoothstep(distance, 2.96, 3.59);
 
-    const reappear = smoothstep(p, .885, .98);
+    const reappear = smoothstep(distance, 7.15, 7.57);
     const budX = narrow
       ? 1.24 - (1.24 - closeX) * moveIn + .502 * release - .405 * reappear
       : .635 + (closeX - .635) * approach + .059 * release + .21 * river * release - .27 * returnHome + (tablet ? .156 * (1 - approach) : 0);
@@ -164,8 +164,15 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const closeSize = narrow ? Math.min(width,5.85)*.174 : Math.min(width*(tablet ? .069 : .077),1.35)*1.67;
     const fieldSize = lerp(closeSize * shot.lens, size, release) / shot.zoom;
     bud.group.scale.setScalar(distance < 4 ? size : distance < 5 ? closeSize : fieldSize);
+    // The final bloom grows out of the watch rather than entering from off screen.
+    if (distance > 7) {
+      const unfold = smoothstep(distance,7.58,8);
+      bud.group.scale.multiplyScalar(1-smoothstep(distance,7,7.22)+unfold);
+      bud.group.position.x += width * (.045*unfold - .09*(1-unfold)*smoothstep(distance,7.22,7.58));
+      bud.group.position.y -= narrow ? .29*unfold : .65*unfold;
+    }
     const open = smoothstep(distance, 3.46, 4.02);
-    const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(p, .845, 1);
+    const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(distance, 7.62, 8);
     bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
     // The local throat moves with the flower's bend, scale and rotation.
     bud.group.localToWorld(veil.bud.set(0, .32, 0));
@@ -177,7 +184,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     // Bank along the hem, then bring the point of contact toward frame centre.
     // Zoom around the moving subject so the push never crops the bud.
     const { gust: updraft, sweep: crosswind } = riverShot(distance);
-    const zoom = shot.zoom * (1 + (narrow ? .24 : .34) * follow + .15 * updraft);
+    const crossing = crossingShot(distance);
+    const zoom = (1 + .78*crossing.close) * shot.zoom * (1 + (narrow ? .24 : .34) * follow + .15 * updraft);
     const aimX = lerp(veil.bend.x, veil.bud.x, contact);
     const aimY = lerp(veil.bend.y, veil.bud.y, contact);
     camera.position.x = follow * aimX * (narrow ? .82 : .72);
@@ -218,6 +226,16 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     bud.group.localToWorld(launch.set(.36,.44,.28));
     foreground.worldToLocal(launch);
     falling.animate(time,distance,width,narrow,launch);
+    if (crossing.close > 0) {
+      // Dolly toward the petal as it moves upstream. Keep its projected
+      // centre locked to the same coordinates as the wake and clock.
+      const focus = falling.mesh.position;
+      camera.position.x = focus.x*(1-1/zoom) + width*.085*crossing.turn;
+      camera.position.y = focus.y*(1-1/zoom) + 1.42*crossing.close;
+      focus.x += width*.085*crossing.turn;
+      focus.y += 1.42*crossing.close;
+      rim.intensity += crossing.close;
+    }
     if (camera.zoom !== zoom) {
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
@@ -246,6 +264,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       object.material.dispose();
     });
     surface.reflection.dispose();
+    surface.figure.dispose();
     weave.dispose();
     petal.dispose();
     renderer.dispose();

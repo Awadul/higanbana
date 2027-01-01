@@ -11,7 +11,7 @@ const path = [
   [1.48, 18, -15, -1,    1.15,  1,  -7, 790],
   [.76,   5,   0,  2,    1.24, -4, -12, 850],
   [.38,   6,   5,  0,    1,    -1, -11, 955],
-  [.86,   1,   3,  0,    1.07,  2, -12,  14],
+  [.86,   1,   3,  0,    1.07,  2, -12,1094],
 ];
 
 // Follow the lit seam into the flower. Distance is in chapter intervals.
@@ -62,15 +62,15 @@ export function cameraAt(distance: number) {
   const { follow, bank } = silkShot(distance);
   const { lift } = fieldShot(distance);
   const { dive, sweep, gust } = riverShot(distance);
-  const glide = arc(distance,6,6.46,7.15);
+  const { close: glide, turn } = crossingShot(distance);
   return {
     scale: scale + .16*approach + .32*sleeve + .27*follow,
     x: x - 5*approach + 5*equinox + 3*sleeve - 8*follow,
     y: y + 3*approach - 8*sleeve + 5*bank,
     roll: roll - 2*approach + 9*sleeve - 6*bank,
-    zoom: zoom + .13*approach + .095*follow - .036*lift + .5*dive + .22*glide,
-    pan: pan - 2*approach - 2*follow - 2.4*lift + 4*dive + 5*sweep - 5*glide,
-    tilt: tilt + equinox + 1.5*bank + 2*lift + 4*gust - 11*dive + 5*glide,
+    zoom: zoom + .34*arc(distance,7,7.53,8) + .13*approach + .095*follow - .036*lift + .5*dive + .64*glide,
+    pan: pan - 2*approach - 2*follow - 2.4*lift + 4*dive + 5*sweep - 6*glide + 4*turn,
+    tilt: tilt + equinox + 1.5*bank + 2*lift + 4*gust - 11*dive + 8*glide,
     angle, approach, equinox, glide,
   };
 }
@@ -84,12 +84,21 @@ export function arc(t:number, start:number, crest:number, end:number) {
   return smooth(start,crest,t)*(1-smooth(crest,end,t));
 }
 
+// Skim the surface, follow the bend, then lift to reveal the bank.
+export function crossingShot(distance:number) {
+  const travel = smooth(6,7,distance);
+  const close = arc(distance,6,6.43,7);
+  const turn = Math.sin(2*Math.PI*travel);
+  const landing = smooth(6.52,7,distance);
+  const size = (1-.38*landing)*(1-smooth(7.04,7.23,distance));
+  return { travel, close, turn, landing, size };
+}
+
 // Screen coordinates shared by the falling petal, its wake and the clock.
 export function waterPoint(chapter:number, narrow:boolean) {
-  const t = smooth(6,7,chapter);
-  const bend = Math.sin(t*Math.PI);
+  const { travel, close, turn } = crossingShot(chapter);
   return {
-    x: narrow ? .67-.05*t-.18*bend : .69-.015*t-.13*bend,
-    y: narrow ? .425+.04*t-.1*bend : .62+.1*t-.09*bend,
+    x: (narrow ? .67-.05*travel : .69-.015*travel) - .15*close + .047*turn,
+    y: narrow ? .425+.002*travel+.059*close-.036*turn : .62+.052*travel-.086*close-.047*turn,
   };
 }

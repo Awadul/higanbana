@@ -207,8 +207,15 @@ dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; positi
   .living-scene { background:none }
 }
 
-.crossing .portrait img { mask: url("/crossing.svg") center / 100% 100% no-repeat }
-.crossing .portrait { mask-image:none }
+.homecoming {
+  position:absolute; width:min(63svh,51vw); aspect-ratio:1;
+  left:70%; bottom:23%; translate:-39% 0; opacity:0;
+  transform-origin:19% 22%; mask-image:linear-gradient(black 63%,transparent 95%);
+}
+@media (max-aspect-ratio: 4/5) {
+  .homecoming { width:min(37svh,78vw); left:60%; bottom:50% }
+}
+.crossing .portrait { mask-image:none; mix-blend-mode:normal }
 .dial { --hour:206deg }
 .short { transform:rotate(var(--hour)) }
 .dialog-clock { position:absolute; width:80%; top:13%; right:-39%; color:#912d22; opacity:.2; pointer-events:none; rotate:calc(var(--read)*320deg); transition:rotate 1s }
@@ -227,7 +234,7 @@ dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; positi
 .world[data-paused=true] :is(.hair path,.ash span) { animation-play-state:paused }
 @media (max-width:700px) {
   .ash { top:38%; left:58% }
-  .crossing .portrait img { translate:12% -6% }
+
 }
 @media (prefers-reduced-motion:reduce) {
   .hair,.ash { display:none }
@@ -369,3 +376,10 @@ html.lenis { scroll-behavior:auto }
   .track div:not(.scrubbing) a:is(:hover,:focus-visible) span { opacity:1; translate:0 }
   .track .scrubbing .spindle { scale:1.18 }
 }
+
+.crossing .dial {
+  background:radial-gradient(circle closest-side,#fff9ee 82%,#ebdcc9 95%,#a27d58 98%,#422918 99%,transparent);
+}
+.crossing .dial svg { transform:none }
+.crossing .short { height:4px }
+.crossing .long { height:2px }

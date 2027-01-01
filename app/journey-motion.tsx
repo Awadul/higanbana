@@ -7,7 +7,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { arc, cameraAt, smooth, waterPoint } from "./camera";
+import { arc, cameraAt, smooth } from "./camera";
 import SilkCursor from "./silk-cursor";
 import LivingScene from "./living-scene";
 import { Clock, wind } from "./atmosphere";
@@ -20,7 +20,7 @@ const light = [
   // portrait, haze, night
   [1,1,0], [.26,.84,0], [1,.15,.02],
   [.48,.14,.94], [.08,.12,.87], [0,.16,.68],
-  [0,.15,.06], [.96,.33,0], [0,.74,0],
+  [0,.15,.06], [0,.33,0], [0,.74,0],
 ];
 
 export default function JourneyMotion() {
@@ -55,6 +55,7 @@ export default function JourneyMotion() {
     const acts = Array.from(main.querySelectorAll<HTMLElement>(".act"));
     const panels = acts.map(act=>act.querySelector<HTMLElement>(".shot")!);
     const portrait = world.querySelector<HTMLElement>(".portrait")!;
+    const figure = world.querySelector<HTMLElement>(".homecoming")!;
     const valley = world.querySelector<HTMLElement>(".valley")!;
     const sun = world.querySelector<HTMLElement>(".sun")!;
     const dial = world.querySelector<HTMLElement>(".dial")!;
@@ -68,16 +69,17 @@ export default function JourneyMotion() {
         const at=i-1;
         tl.to(".portrait img",{opacity},at)
           .to(".hair",{opacity:i<3 ? .8 : 0},at)
-          .to(".ash",{opacity:i===7 ? 1 : 0},at)
+          .to(".ash",{opacity:i===7 ? 1 : 0,duration:i===7 ? .22:1},at+(i===7 ? .78:0))
           .to(".haze",{opacity:haze},at)
           .to(".night",{opacity:night},at)
-          .to(".dial",{opacity:[1,1,0,.48,.1,0,0,.55,.88][i]},at)
+          .to(".dial",{opacity:[1,1,0,.48,.1,0,0,.55,.88][i],duration:i===7 ? .18:1},at+(i===7 ? .82:0))
           .to(".dial svg",{opacity:[.12,1,.48,.7,.5,0,0,.86,.88][i]},at)
           .to(".numbers",{opacity:i===8||i===1?1:0},at)
           .to(".mist",{opacity:[1,1,.9,.04,.05,.12,.72,.87,1][i]},at)
           .to(".dusk",{opacity:[0,0,.22,.11,.08,.28,.7,.28,0][i]},at)
           .to(".sun",{opacity:[0,0,1,.05,0,.62,.9,.57,0][i]},at);
       });
+
       const lenis = reduced ? null : new Lenis({
         lerp:.115, smoothWheel:true, syncTouch:false,
         prevent:node=>node===menu.current,
@@ -185,7 +187,7 @@ export default function JourneyMotion() {
       function measure(){
         const w = world.clientWidth, h = world.clientHeight;
         const pw = portrait.offsetWidth, ph = portrait.offsetHeight;
-        return {w,h,pw,ph,sunSize:sun.offsetWidth,sunLeft:sun.offsetLeft,sunTop:sun.offsetTop,left:portrait.offsetLeft,top:portrait.offsetTop,
+        return {w,h,pw,ph,side:figure.offsetWidth,fx:figure.offsetLeft,fy:figure.offsetTop,sunSize:sun.offsetWidth,sunLeft:sun.offsetLeft,sunTop:sun.offsetTop,left:portrait.offsetLeft,top:portrait.offsetTop,
           narrow:w/h<.7 || (w<=700 && w<h)};
       }
       let box = measure();
@@ -213,8 +215,6 @@ export default function JourneyMotion() {
         portrait.style.transform = "translate3d("+x+"%,"+y+"%,0) rotate("+roll+"deg) scale("+scale+")";
         valley.style.transform = "translate3d("+pan+"%,"+tilt+"%,0) scale("+zoom+")";
         dial.style.setProperty("--angle",angle+"deg");
-        // The last ring starts flat on the water. Invert the portrait's
-        // camera transform to lock its centre to the travelling petal.
         if (p<=0 || p>=2.8) {
           sun.style.removeProperty("--sun-x");
           sun.style.removeProperty("--sun-y");
@@ -240,17 +240,28 @@ export default function JourneyMotion() {
           const bank = approach*(22-46*smooth(.68,1.59,p));
           dial.style.transform = "translate3d("+tx+"px,"+ty+"px,0) perspective("+pw*1.65+"px) rotateY("+bank+"deg) rotateX("+(-11*approach)+"deg) scale("+size+")";
         } else if (p>=5.6) {
-          const {w,h,pw,ph,left,top,narrow} = box;
-          const point = waterPoint(p,narrow);
-          const rise = smooth(7,7.88,p);
-          const rad = roll*Math.PI/180;
-          const dx = (point.x*w-left-pw*(.39+x/100))/scale;
-          const dy = (point.y*h-top-ph*(.28+y/100))/scale;
-          const tx = (dx*Math.cos(rad)+dy*Math.sin(rad)-pw*.11)*(1-rise);
-          const ty = (dy*Math.cos(rad)-dx*Math.sin(rad)-pw*.395+ph*.213)*(1-rise);
-          const expand = 1+.72*arc(p,7,7.55,8);
-          dial.style.transform = "translate3d("+tx+"px,"+ty+"px,0) rotate("+(-roll*(1-rise))+"deg) scale("+expand+","+(expand*(.16+.84*rise))+")";
-          dial.style.setProperty("--hands",String(smooth(7.13,7.63,p)));
+          // Register the spindle to the painted pocket watch, then move both
+          // toward the resting dial centre in viewport coordinates.
+          const {pw,ph,left,top,side,fx,fy} = box;
+          const land = smooth(6.39,7,p);
+          const push = smooth(7,7.68,p);
+          const open = smooth(7.38,7.9,p);
+          const travel = smooth(7,7.84,p);
+          const magnification = .66+.34*land+3.8*push;
+          const ox = left+pw*(.39+x/100), oy = top+ph*(.28+y/100);
+          const rad = roll*Math.PI/180, c=Math.cos(rad), s=Math.sin(rad);
+          const u = pw*.11, v = pw*.395-ph*.213;
+          const watchX = fx-side*.2, watchY = fy+side*.22;
+          const mx = (ox+scale*(u*c-v*s)-watchX)*travel;
+          const my = (oy+scale*(u*s+v*c)-watchY)*travel+side*.06*(1-land);
+          figure.style.transform = "translate3d("+mx+"px,"+my+"px,0) scale("+magnification+")";
+          figure.style.opacity = String(land*(1-smooth(7.49,7.79,p)));
+          const dx = (watchX+mx-ox)/scale, dy = (watchY+my-oy)/scale;
+          const tx = dx*c+dy*s-u, ty = dy*c-dx*s-v;
+          const ratio = .029*side*magnification/(.79*pw*scale);
+          const size = ratio+(1-ratio)*open;
+          dial.style.transform = "translate3d("+tx+"px,"+ty+"px,0) rotate("+(-roll)+"deg) scale("+size+")";
+          dial.style.setProperty("--hands",String(smooth(7.32,7.52,p)));
         } else {
           dial.style.transform = "";
           dial.style.removeProperty("--hands");
@@ -258,6 +269,8 @@ export default function JourneyMotion() {
         const hour = 206+angle/12;
         dial.style.setProperty("--hour",(hour+(90-hour)*smooth(7,8,p))+"deg");
         tl.time(Math.floor(p)+smooth(.08,.92,phase));
+        if (p<5.6) figure.style.opacity = "0";
+        if (p>=5.6) dial.style.opacity = String(smooth(7.22,7.42,p)*(1-.23*smooth(7.67,8,p)));
         acts.forEach((act,i)=>{
           const delta = i-p;
           const opacity = 1-smooth(.16,.47,Math.abs(delta));
@@ -294,6 +307,7 @@ export default function JourneyMotion() {
         acts.forEach((a,i)=>{a.inert=false;a.style.opacity="";panels[i].style.transform="";a.style.pointerEvents="";});
         main.style.removeProperty("--dark");
         main.style.removeProperty("--pass");
+        figure.style.transform = figure.style.opacity = "";
         portrait.style.transform = valley.style.transform = "";
         sun.style.removeProperty("--sun-x");
         sun.style.removeProperty("--sun-y");
@@ -316,6 +330,7 @@ export default function JourneyMotion() {
       <div className="dusk"/>
       <div className="daybreak"/>
       <div className="horizon"/>
+      <div className="homecoming"><Image src="/homecoming.png" alt="" fill unoptimized loading="eager"/></div>
       <div className="portrait">
         <Image src="/red-spider-lily.jpg" alt="" fill preload unoptimized/>
         <svg className="hair" viewBox="0 0 734 1068" fill="none" stroke="#181820">
