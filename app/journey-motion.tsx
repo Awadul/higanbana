@@ -88,23 +88,16 @@ export default function JourneyMotion() {
         .to(".haze",{opacity:1,duration:.72},8.16);
       let replay: gsap.core.Tween | undefined;
       const lenis = reduced ? null : new Lenis({
-        lerp:.115, smoothWheel:true, syncTouch:false,
+        // Lenis damps by elapsed time. Reach half the wheel distance in ~68ms.
+        lerp:.17, smoothWheel:true, syncTouch:false,
         prevent:node=>node===menu.current,
         virtualScroll:()=>!menu.current?.open,
       });
-      // Carry fractional refresh intervals forward instead of rounding every
-      // frame up to the next display refresh. Never queue catch-up frames.
+      // Lenis advances before GSAP's timeline and the WebGL draw on each refresh.
       let pendingPose: number | undefined;
-      let nextFrame = 0;
-      function due(interval: number) {
-        const now = performance.now();
-        if (now < nextFrame) return false;
-        nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
-        return true;
-      }
       const tick = (seconds:number)=>{
         lenis?.raf(seconds*1000);
-        if (pendingPose !== undefined && !replay && due(box.narrow ? 44 : 33)) {
+        if (pendingPose !== undefined && !replay) {
           paint(pendingPose);
           pendingPose = undefined;
         }
@@ -122,22 +115,22 @@ export default function JourneyMotion() {
         if (!lenis || replay) return;
         lenis.stop();
         pendingPose = undefined;
-        nextFrame = 0;
         const clock = {t:0};
         const start = Number(main.style.getPropertyValue("--journey"))*last;
-        const settle = start < last-.001 ? .14 : 0;
+        const settle = Math.min(.07,Math.max(0,last-start)*.25);
         const from = cameraAt(last), to = cameraAt(0);
         const mix = gsap.utils.interpolate;
         const render = () => {
-          if (clock.t < 1 && !due(box.narrow ? 45 : 36)) return;
-          if (clock.t < settle) return paint(mix(start,last,smooth(0,settle,clock.t)));
+          if (clock.t < settle) return paint(mix(start,last,1-(1-clock.t/settle)**2));
           const t = (clock.t-settle)/(1-settle);
           const turn = smooth(0,.94,t), push = arc(t,0,.435,1);
           const reveal = smooth(.27,.65,t);
           tl.time(last+t);
           main.style.setProperty("--loop",String(t));
           main.style.setProperty("--pass",String(push));
-          main.style.setProperty("--read",String(1-turn));
+          // Reset the marker out of sight, without implying a reverse journey.
+          track.style.opacity = String(1-smooth(0,.22,t)+smooth(.68,.95,t));
+          main.style.setProperty("--read",t>.46 ? "0":"1");
           world.style.setProperty("--turn",String(1-turn));
           world.style.setProperty("--approach",String(.65*push));
           world.style.setProperty("--sun-travel",String(1-turn));
@@ -145,19 +138,20 @@ export default function JourneyMotion() {
           dial.classList.toggle("winding",push>0);
           dial.style.setProperty("--enamel",String(1-reveal));
           world.classList.add("replaying");
-          dial.style.setProperty("--angle",(14+346*turn)+"deg");
+          dial.style.setProperty("--angle",(14+346*turn+5*(1-Math.exp(-45*t))*(1-turn))+"deg");
           dial.style.setProperty("--hour",(90+116*turn)+"deg");
           dial.style.opacity = String(.77+.23*smooth(0,.3,t));
           dial.style.transform = "none";
           portrait.style.transform = "translate3d("+((1-turn)*from.x-14*push)+"%,"+((1-turn)*from.y-2*push)+"%,0) rotate("+(-6*push)+"deg) scale("+(mix(from.scale,to.scale,turn)+.66*push)+")";
           valley.style.transform = "translate3d("+(from.pan*(1-turn)-4*push)+"%,"+(from.tilt*(1-turn))+"%,0) scale("+(mix(from.zoom,to.zoom,turn)+.2*push)+")";
-          acts[last].style.opacity = String(1-smooth(0,.25,t));
-          acts[0].style.opacity = String(smooth(.63,.97,t));
+          showAct(acts[last],1-smooth(0,.25,t));
+          showAct(acts[0],smooth(.63,.97,t));
           panels[0].style.transform = "translateY("+(4*(1-smooth(.62,1,t)))+"svh)";
           if (t>.46 && active!==0) { active=0; setCurrent(0); }
         };
         replay = gsap.to(clock,{t:1,duration:2.55,ease:"none",onUpdate:render,onComplete:()=>{
           replay=undefined;
+          track.style.opacity = "";
           main.style.removeProperty("--loop");
           world.classList.remove("replaying"); dial.style.removeProperty("--enamel");
           lenis.scrollTo(0,{immediate:true,force:true});
@@ -173,8 +167,8 @@ export default function JourneyMotion() {
         if (location.hash!==hash) history.pushState(null,"",hash);
         if (!lenis) return target.scrollIntoView({behavior:"instant"});
         const screens = Math.abs(target.offsetTop-window.scrollY) / window.innerHeight;
-        lenis.scrollTo(target,{duration:Math.min(1.65,.58+.23*screens),
-          easing:t=>t*t*(3-2*t)});
+        lenis.scrollTo(target,{duration:Math.min(1.65,.48+.23*screens),
+          easing:t=>t*t*(3-2*t)+.55*t*(1-t)**2});
       }
       function finishClose() {
         dialog.close();
@@ -232,10 +226,17 @@ export default function JourneyMotion() {
       let offsets = acts.map(a=>a.offsetTop);
       // Map the nine marks to the measured chapter positions, including
       // chapters taller than the viewport. Dragging bypasses wheel inertia.
-      const rail = main.querySelector<HTMLElement>(".track div")!;
+      const track = main.querySelector<HTMLElement>(".track")!;
+      const rail = track.querySelector<HTMLElement>("div")!;
+      function resumeFromCover() {
+        if (replay && !acts[0].inert) replay.progress(1);
+      }
+      window.addEventListener("wheel",resumeFromCover,{capture:true,passive:true});
+      window.addEventListener("touchmove",resumeFromCover,{capture:true,passive:true});
       let startY = 0, dragged = false;
       function grab(e:PointerEvent) {
         if (!lenis || e.button !== 0 || e.pointerType !== "mouse" || rail.clientHeight <= 48) return;
+        replay?.progress(1);
         startY = e.clientY;
         dragged = false;
         (e.target as Element).setPointerCapture(e.pointerId);
@@ -260,6 +261,7 @@ export default function JourneyMotion() {
       rail.addEventListener("lostpointercapture",release);
       rail.addEventListener("click",suppressClick);
       function measure(){
+        rail.style.setProperty("--rail-height",rail.clientHeight+"px");
         const w = world.clientWidth, h = world.clientHeight;
         const pw = portrait.offsetWidth, ph = portrait.offsetHeight;
         return {w,h,pw,ph,side:figure.offsetWidth,fx:figure.offsetLeft,fy:figure.offsetTop,sunSize:sun.offsetWidth,sunLeft:sun.offsetLeft,sunTop:sun.offsetTop,left:portrait.offsetLeft,top:portrait.offsetTop,
@@ -267,6 +269,11 @@ export default function JourneyMotion() {
       }
       let box = measure();
       let active = -1;
+      function showAct(act:HTMLElement,opacity:number) {
+        if (act.inert !== (opacity < .1)) act.inert = opacity < .1;
+        act.style.opacity = String(opacity);
+        act.style.pointerEvents = opacity < .1 ? "none" : "";
+      }
       function paint(p:number) {
         const chapter = Math.round(p);
         main.style.setProperty("--read",String(p/last));
@@ -351,9 +358,7 @@ export default function JourneyMotion() {
           const delta = i-p;
           const opacity = 1-smooth(.14,.5,Math.abs(delta));
           if (!opacity && act.style.opacity==="0" && act.inert) return;
-          if (act.inert !== (opacity < .1)) act.inert = opacity < .1;
-          act.style.opacity = String(opacity);
-          act.style.pointerEvents = opacity < .1 ? "none" : "";
+          showAct(act,opacity);
           // Keep the anchors in document flow. Only move their fixed titles.
           panels[i].style.transform = opacity > 0
             ? "translate3d("+(delta*3)+"vw,"+(delta*14)+"svh,0)" : "";
@@ -364,19 +369,19 @@ export default function JourneyMotion() {
         const i = Math.max(0,offsets.findLastIndex(top=>top<=scroll));
         const start = offsets[i];
         const p = i===last ? last : i+Math.max(0,(scroll-start)/(offsets[i+1]-start));
-        if (lenis && p > .05 && p < 1.74) {
-          pendingPose = p;
-          return;
-        }
-        pendingPose = undefined;
-        nextFrame = 0;
-        paint(p);
+        if (lenis) pendingPose = p;
+        else paint(p);
       }
       ScrollTrigger.create({trigger:main,start:"top top",end:"bottom bottom",
         onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll());}});
       update(window.scrollY);
+      if (pendingPose !== undefined) paint(pendingPose);
       return ()=>{
         replay?.kill();
+        window.removeEventListener("wheel",resumeFromCover,true);
+        window.removeEventListener("touchmove",resumeFromCover,true);
+        track.style.opacity = "";
+        rail.style.removeProperty("--rail-height");
         main.style.removeProperty("--loop");
         world.classList.remove("replaying"); dial.style.removeProperty("--enamel");
         rail.removeEventListener("pointerdown",grab);

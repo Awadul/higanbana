@@ -1,16 +1,23 @@
 "use client";
 
 function Wheel({teeth, radius, speed, x=0, y=0}: {teeth:number; radius:number; speed:number; x?:number; y?:number}) {
-  const pitch = 360/teeth;
+  // A single compound path per material keeps the rotating layer small.
+  function repeat(points: number[][], count: number) {
+    return Array.from({length:count},(_,i)=>{
+      const theta = 2*Math.PI*i/count, c = Math.cos(theta), s = Math.sin(theta);
+      return "M"+points.map(([u,v])=>
+        (u*c-v*s).toFixed(3)+" "+(u*s+v*c).toFixed(3)).join("L")+"Z";
+    }).join("");
+  }
   const r = radius+5;
   return <svg className="gear" viewBox={[-r,-r,2*r,2*r].join(" ")} fill="none"
     style={{left:(50+(x-r)/4)+"%",top:(50+(y-r)/4)+"%",width:r/2+"%",
       transform:"rotate(calc(var(--angle) * "+speed+"))"}}>
     <circle r={radius-4} stroke="url(#brass)" strokeWidth="7"/>
-    {Array.from({length:teeth},(_,i)=>
-      <path key={i} transform={"rotate("+i*pitch+")"} d={"M-2 "+(1-radius)+"l.6 -5h2.8l.6 5"} fill="#ba8752" stroke="#674428" strokeWidth=".45"/>)}
-    {Array.from({length:6},(_,i)=>
-      <path key={i} transform={"rotate("+i*60+")"} d={"M-5 0L-2 "+(6-radius)+"h4L5 0Z"} fill="url(#brass)" stroke="#765139" strokeWidth=".6"/>)}
+    <path d={repeat([[-2,1-radius],[-1.4,-4-radius],[1.4,-4-radius],[2,1-radius]],teeth)}
+      fill="#ba8752" stroke="#674428" strokeWidth=".45"/>
+    <path d={repeat([[-5,0],[-2,6-radius],[2,6-radius],[5,0]],6)}
+      fill="url(#brass)" stroke="#765139" strokeWidth=".6"/>
     <circle r="10" fill="url(#brass)" stroke="#3d231d"/>
     <circle r="5" fill="#392424" stroke="#ffe8be"/>
   </svg>;
@@ -69,7 +76,7 @@ export function Clock() {
         </g>)}
     </svg>
     </div>
-    <span className="hand short"/><span className="hand long"/><span className="pin"/>
+    <span className="hand short"/><span className="hand long"/><span className="pin"/><span className="watch-glare"/>
   </div>;
 }
 

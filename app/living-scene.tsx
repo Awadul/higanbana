@@ -58,7 +58,10 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   lilies.forEach(({ group }) => scene.add(group));
 
   let width = 10, narrow = false, time = 0, last = 0, lost = false, dirty = true;
-  let quality = 1, slowFrames = 0;
+  let quality = 1;
+  let previousTick = 0, lastMotion = 0, samples = 0, missed = 0;
+  let refresh = 1000/60, lastAdjustment = -Infinity;
+  const idleTicks: number[] = [];
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
@@ -66,7 +69,10 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     width = 10 * w / h;
     narrow = width < 7 || (w <= 700 && width < 10);
     const ratio = quality * Math.min(window.devicePixelRatio || 1, 1.6, Math.sqrt(1500000/(w*h)));
-    renderer.setSize(Math.round(w*ratio), Math.round(h*ratio), false);
+    const x = Math.round(w*ratio), y = Math.round(h*ratio);
+    if (renderer.domElement.width !== x || renderer.domElement.height !== y) {
+      renderer.setSize(x,y,false);
+    }
     camera.right = width / 2;
     camera.left = -width / 2;
     camera.updateProjectionMatrix();
@@ -82,33 +88,42 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   window.addEventListener("pointermove", breeze, { passive: true });
   observer.observe(host);
   resize();
-  let lastMotion = 0, lastLoop = 0;
   let first = true, lastProgress = -1, lastWindPhase = -1;
   // Render after Lenis and ScrollTrigger have advanced the camera this frame.
   function draw() {
     const now = performance.now();
+    const elapsed = now - previousTick;
+    previousTick = now;
     const loop = Number(main.style.getPropertyValue("--loop"));
     const rewind = smoothstep(loop,0,1);
     const p = Number.parseFloat(main.style.getPropertyValue("--journey")) || 0;
     if (texturesReady < 2 || lost || document.hidden || (!loop && paused.current && !dirty && p === lastProgress)) { last = now; return; }
-    // Keep the silk in the same animation frame as scroll-driven text.
-    // Once the camera rests, only the wind needs to keep rendering.
-    // Hold the 3D layers on the same pose as the paced clock and replay.
-    if (!dirty && p === lastProgress && loop === lastLoop) {
-      if (loop || (p*8 > .05 && p*8 < 1.74 && now-lastMotion < 100)) return;
-    }
-    lastLoop = loop;
-    if (loop || dirty || p !== lastProgress) lastMotion = now;
-    else if (now - last < (now-lastMotion > 350 ? 31 : 15)) return;
-    // Drop the WebGL pixel budget only after sustained missed frames.
-    // Keep typography at native resolution and avoid resizing on each swipe.
-    if (!dirty && !paused.current && (loop || p !== lastProgress) && quality > .7) {
-      slowFrames = Math.max(0,slowFrames + (now-last > 26 ? 1 : -2));
-      if (slowFrames >= 10) {
-        quality = Math.max(.7,quality-.15);
-        slowFrames = 0;
-        resize();
+    // Sample the display ticker before any idle draw is skipped. Never
+    // reallocate the drawing buffer while the camera or replay is moving.
+    const moving = loop > 0 || p !== lastProgress;
+    if (elapsed >= 5 && elapsed < 100) {
+      if (!moving && !dirty && now-lastMotion > 500) {
+        idleTicks.push(elapsed);
+        if (idleTicks.length === 60) {
+          idleTicks.sort((a,b)=>a-b);
+          refresh = idleTicks[10];
+          idleTicks.length = 0;
+        }
       }
+      if (moving && !dirty && !paused.current && now-lastMotion < 100) {
+        samples++;
+        if (elapsed > Math.max(20,refresh*1.6)) missed++;
+      }
+    }
+    if (moving || dirty) lastMotion = now;
+    else if (now-lastMotion > 500) {
+      if (samples >= 30 && now-lastAdjustment > 3000) {
+        const change = missed > samples*.45 ? -.1 : missed < samples*.08 ? .1 : 0;
+        const next = THREE.MathUtils.clamp(quality+change,.7,1);
+        if (Math.abs(next-quality) > .001) { quality = next; lastAdjustment = now; resize(); }
+      }
+      samples = missed = 0;
+      if (!dirty && now-last < 31) return;
     }
     const dt = paused.current ? 0 : Math.min(.05, (now - (last || now)) / 1000);
     time += dt;
