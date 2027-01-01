@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { fieldShot } from "./camera";
 import { petalUV } from "./spider-lily";
 
 const { sin, cos, PI } = Math;
@@ -72,8 +73,8 @@ export function meadow() {
     vertexShader: `
       varying vec2 coord;
       void main() {
-        coord = vec2(uv.x, 1. - uv.y);
-        gl_Position = vec4(position.xy * 2., .95, 1.);
+        coord = vec2(uv.x, 1. - uv.y) * 1.6 - .3;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }
     `,
     fragmentShader: `
@@ -85,9 +86,9 @@ export function meadow() {
         float h = .826 - .345 * smoothstep(.29,.73,x) + grass;
         float strength = smoothstep(h - .042, h + .14, y);
         if (uMobile > .5) {
-          float ridge = .424 + .022 * sin(x * 9.) - .066 * x + grass * .58;
-          strength = smoothstep(ridge - .06, ridge + .02, y) * (1. - smoothstep(ridge + .04, ridge + .144, y));
-          strength = max(strength, smoothstep(.73,1.,x) * smoothstep(.33,.56,y));
+          float ridge = .306 + .021 * sin(x * 9.) - .042 * x + grass * .58;
+          strength = smoothstep(ridge - .032, ridge + .055, y) * (1. - smoothstep(ridge + .115, ridge + .215, y));
+          strength = max(strength, smoothstep(.74,.97,x) * smoothstep(.33,.56,y));
         }
         gl_FragColor = vec4(.008,.003,.006, strength * uHeight * .81);
         #include <colorspace_fragment>
@@ -97,6 +98,8 @@ export function meadow() {
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1,1), bankMaterial);
   ground.renderOrder = -4;
+  ground.position.z = -5;
+  ground.frustumCulled = false;
   const plants = Array.from({ length: count }, (_, i) => {
     const x = random() * 1.12 - .06;
     const d = random();
@@ -111,30 +114,33 @@ export function meadow() {
   group.add(mesh, ground);
   return {
     mesh: group,
-    animate(time: number, p: number, width: number, narrow: boolean) {
-      const arrive = smoothstep(p, .49, .623);
+    animate(time: number, p: number, width: number, narrow: boolean, shot: ReturnType<typeof fieldShot>) {
+      const arrive = smoothstep(shot.pull, .035, .76);
       const leave = smoothstep(p, .635, .768);
       const visible = arrive * (1 - leave);
       ground.visible = mesh.visible = visible > .001;
       bankMaterial.uniforms.uHeight.value = visible;
       bankMaterial.uniforms.uMobile.value = narrow ? 1 : 0;
       if (!mesh.visible) return;
-      mesh.count = narrow ? 510 : count;
+      ground.scale.set(width * 1.6, 16, 1);
+      ground.position.y = -4.8 * leave;
+      mesh.material.opacity = visible;
+      mesh.count = narrow ? 630 : count;
       for (let i = 0; i < mesh.count; i++) {
         const { x, d, phase, size } = plants[i];
-        const rise = smoothstep(visible, .05 + .25 * d, .86 + .12 * sin(phase));
-        const distant = narrow && i < 305;
+
+        const distant = narrow && i < 425;
         const distance = distant ? x : narrow ? .84 + .25 * x + .039 * cos(d * 10 + phase) : x;
         const arc = smoothstep(distance, narrow ? .77 : .29, narrow ? .96 : .73);
         const ridge = (narrow ? .86 : .804) - arc * (narrow ? .47 : .345)
           + .022 * sin(x * 13 + d) + .019 * cos(x * 24);
         const bank = distant
-          ? .358 - .066 * x + .071 * d + .022 * sin(x * 9) - .014 * sin(phase)
+          ? .302 - .042 * x + .112 * d + .021 * sin(x * 9) - .014 * sin(phase)
           : ridge + (1.065 - ridge) * d;
-        const y = bank + (distant ? .024 : .33 + .36 * arc) * (1 - rise);
+        const y = bank + .043 * (d - .5) * shot.lift + .48 * leave + (distant ? .024 * sin(x * PI) * d : 0);
         const wind = sin(time * 1.14 + 9 * x - d * 1.4) + .42 * sin(phase + 2.2 * time);
-        const scale = size * Math.max(.001, rise) * (distant ? .32 : narrow ? .66 : 1);
-        const drift = (.62 - p) * d * .37 + .006 * wind;
+        const scale = size * (distant ? .34 : narrow ? .66 : 1);
+        const drift = .042 * shot.lift * (d - .5) + .006 * wind;
         matrix.position.set((distance - .5 + drift) * width, (.5 - y) * 10, -3.2 + d * 4.5);
         matrix.scale.setScalar(scale);
         matrix.rotation.set(.13 + .29 * cos(phase), .86 * sin(phase), wind * .12 + .22 * cos(phase));

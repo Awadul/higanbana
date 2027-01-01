@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
-import { silkShot } from "./camera";
+import { fieldShot, silkShot } from "./camera";
 import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
@@ -45,7 +45,12 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   const field = meadow();
   const falling = makePetal(petal);
   const leaves = loosePetals(petal);
-  scene.add(silk.mesh, veil.mesh, field.mesh, leaves.mesh, passage.mesh, veil.thread, falling.mesh);
+  // Silk and drifting petals are close to the lens. The meadow and the
+  // original flower share a fixed world position during the pullback.
+  const foreground = new THREE.Group();
+  foreground.add(silk.mesh, veil.mesh, leaves.mesh, passage.mesh, veil.thread, falling.mesh);
+  scene.add(foreground, field.mesh);
+  const launch = new THREE.Vector3();
   const lilies = [spiderLily(petal, 1.16), spiderLily(petal, 2.48)];
   lilies.forEach(({ group }) => scene.add(group));
 
@@ -98,8 +103,10 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
 
     const gather = smoothstep(p, .035, .21);
     const sweep = smoothstep(p, .242, .343);
-    const approach = smoothstep(p, .348, .506);
-    const retreat = smoothstep(p, .515, .64);
+    const approach = smoothstep(p, .348, .5);
+    const distance = p * 8;
+    const shot = fieldShot(distance);
+    const retreat = shot.pull;
     const river = smoothstep(p, .626, .734);
     const returnHome = smoothstep(p, .869, 1);
     const macro = approach * (1 - retreat);
@@ -110,12 +117,12 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     silk.animate(dt, p, width, narrow, cursor, gust);
     veil.animate(time, p, width, narrow);
     passage.animate(time, p, width, gust);
-    const fieldView = smoothstep(p, .51, .625) * (1 - river);
+    const fieldView = retreat * (1 - river);
     silk.mesh.position.y = -2.45 * fieldView;
     veil.mesh.position.y = -3.15 * fieldView;
-    field.animate(time, p, width, narrow);
+    field.animate(time, p, width, narrow, shot);
     leaves.animate(time, p, width, narrow);
-    falling.animate(time, p*8, width, narrow);
+
     const sunset = smoothstep(p,.145,.236)*(1-smoothstep(p,.26,.35));
     key.color.setRGB(1,.87-.36*sunset,.73-.51*sunset);
     rim.color.setRGB(1-.55*sunset,.74,.65+.35*sunset);
@@ -133,26 +140,28 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       opening.animate(.48 + .42 * gather, time, .15 * gather);
     }
     const tablet = !narrow && width < 12.5;
-    const closeX = narrow ? lerp(.598, .695, retreat) : tablet ? .813 : .761;
+    const release = 1 - shot.wide;
+    const closeX = narrow ? .598 : tablet ? .813 : .761;
     const closeY = narrow ? .306 : .605;
-    const distance = p * 8;
     const { follow, contact, bank } = silkShot(distance);
     const moveUp = smoothstep(distance, 2.64, 3.56);
     const moveIn = smoothstep(distance, 2.96, 3.59);
-    const moveOut = smoothstep(p, .515, .575);
-    const moveDown = smoothstep(p, .548, .656);
+
     const reappear = smoothstep(p, .885, .98);
     const budX = narrow
-      ? 1.24 - (1.24 - closeX) * moveIn + .405 * moveOut - .405 * reappear
-      : .635 + (closeX - .635) * approach + .059 * retreat + .21 * river - .27 * returnHome + (tablet ? .156 * (1 - approach) : 0);
+      ? 1.24 - (1.24 - closeX) * moveIn + .502 * release - .405 * reappear
+      : .635 + (closeX - .635) * approach + .059 * release + .21 * river * release - .27 * returnHome + (tablet ? .156 * (1 - approach) : 0);
     const budY = narrow
-      ? 1.22 - (1.22 - closeY) * moveUp + .83 * moveDown - .83 * smoothstep(p, .777, .903)
-      : .971 - (.971 - closeY) * approach + .204 * retreat + .571 * river - .755 * returnHome;
+      ? 1.22 - (1.22 - closeY) * moveUp + .83 * release - .83 * smoothstep(p, .777, .903)
+      : .971 - (.971 - closeY) * approach + .204 * release + .571 * river * release - .755 * returnHome;
     const mobileSize = Math.min(width, 5.85) * (.123 + lerp(.051, .064, retreat) * macro + .021 * returnHome);
     const desktopSize = Math.min(width * (tablet ? .069 : .077), 1.35)
       * (.47 + 1.20 * macro + .426 * retreat - .38 * river + .79 * returnHome);
-    bud.group.position.set((budX - .5) * width, (.5 - budY) * 10, 1.66 + 1.84 * macro);
-    bud.group.scale.setScalar(narrow ? mobileSize : desktopSize);
+    bud.group.position.set((budX - .5) * width, (.5 - budY) * 10, 1.66 + 1.84 * approach * (1 - release));
+    const size = narrow ? mobileSize : desktopSize;
+    const closeSize = narrow ? Math.min(width,5.85)*.174 : Math.min(width*(tablet ? .069 : .077),1.35)*1.67;
+    const fieldSize = lerp(closeSize * shot.lens, size, release) / shot.zoom;
+    bud.group.scale.setScalar(distance < 4 ? size : distance < 5 ? closeSize : fieldSize);
     const open = smoothstep(distance, 3.46, 4.02);
     const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(p, .845, 1);
     bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
@@ -165,14 +174,43 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     veil.bend.z += 1.7;
     // Bank along the hem, then bring the point of contact toward frame centre.
     // Zoom around the moving subject so the push never crops the bud.
-    const zoom = 1 + (narrow ? .24 : .34) * follow;
+    const zoom = shot.zoom * (1 + (narrow ? .24 : .34) * follow);
     const aimX = lerp(veil.bend.x, veil.bud.x, contact);
     const aimY = lerp(veil.bend.y, veil.bud.y, contact);
     camera.position.x = follow * aimX * (narrow ? .82 : .72);
     camera.position.y = follow * (aimY * .64 + (narrow ? .42 : -.46)) - .52 * bank;
-    rim.intensity += follow * contact * 1.45;
+    rim.intensity += follow * contact * 1.45 + fieldView * 1.25;
     key.position.x += 3.8 * bank;
     camera.rotation.z = bank * (narrow ? .105 : .18);
+    if (distance >= 4 && distance < 5.86) {
+      // Place the meadow around the original stem. Solve the camera centre
+      // from its desired framing instead of sliding a second flower into view.
+      const startX = closeX - .5;
+      const startY = .5 - closeY;
+      const endX = narrow ? .307 : .298;
+      const endY = narrow ? .138 : -.245;
+      const span = 1 / shot.lens;
+      const frameX = lerp(startX,endX,retreat) - .095 * shot.lift;
+      const frameY = lerp(startY,endY,retreat) - .036 * shot.lift;
+      const lock = shot.wide;
+      camera.position.x += (startX - frameX / shot.zoom) * width * lock;
+      camera.position.y += (startY - frameY / shot.zoom) * 10 * lock;
+      camera.rotation.z += .048 * shot.lift;
+      field.mesh.position.set((startX-endX*span)*width*lock,(startY-endY*span)*10*lock,0);
+      field.mesh.scale.set(lerp(1,span,lock),lerp(1,span,lock),1);
+      foreground.position.set(camera.position.x,camera.position.y,0);
+      foreground.scale.set(1/shot.zoom,1/shot.zoom,1);
+    } else {
+      field.mesh.position.set(0,0,0);
+      field.mesh.scale.setScalar(1);
+      foreground.position.set(0,0,0);
+      foreground.scale.setScalar(1);
+    }
+    // Let the stalk disappear into the bank as the camera rises.
+    bud.stem.scale.y = 1 - (narrow ? .94 : .62) * fieldView;
+    bud.group.localToWorld(launch.set(0,.32,0));
+    foreground.worldToLocal(launch);
+    falling.animate(time,distance,width,narrow,launch);
     if (camera.zoom !== zoom) {
       camera.zoom = zoom;
       camera.updateProjectionMatrix();

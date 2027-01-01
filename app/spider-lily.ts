@@ -147,7 +147,7 @@ export function spiderLily(petalMap: THREE.Texture, phase: number) {
     new THREE.MeshStandardMaterial({ color: 0x713b33, roughness: .8 }));
   group.add(flower.mesh, threads.mesh, stem);
   return {
-    group,
+    group, stem,
     animate(bloom: number, time: number, orbit: number) {
       flower.setBloom(bloom);
       threads.setBloom(bloom);

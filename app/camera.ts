@@ -23,6 +23,16 @@ export function silkShot(distance: number) {
   return { follow, contact, bank };
 }
 
+// Pull away fastest near the bloom, then settle above the ridge.
+export function fieldShot(distance: number) {
+  const pull = smooth(4, 4.93, distance);
+  const lift = arc(distance, 4, 4.41, 4.87);
+  const wide = 1 - smooth(5, 5.86, distance);
+  const lens = .32;
+  const zoom = 1 / (1 + (1/lens - 1) * pull * wide);
+  return { pull, lift, wide, lens, zoom };
+}
+
 export function cameraAt(distance: number) {
   const end = path.length - 1;
   const i = Math.min(end - 1, Math.floor(distance));
@@ -39,7 +49,7 @@ export function cameraAt(distance: number) {
   const equinox = smooth(1.16,1.88,distance)*(1-smooth(2.08,2.72,distance));
   const sleeve = arc(distance,2,2.66,3.3);
   const { follow, bank } = silkShot(distance);
-  const field = arc(distance,4.2,4.8,5.52);
+  const { lift } = fieldShot(distance);
   const dive = arc(distance,5.02,5.74,6.6);
   const glide = arc(distance,6,6.46,7.15);
   return {
@@ -47,9 +57,9 @@ export function cameraAt(distance: number) {
     x: x - 5*approach + 5*equinox + 3*sleeve - 8*follow,
     y: y + 3*approach - 8*sleeve + 5*bank,
     roll: roll - 2*approach + 9*sleeve - 6*bank,
-    zoom: zoom + .13*approach + .095*follow + .21*field + .5*dive + .22*glide,
-    pan: pan - 2*approach - 2*follow - 6*field + 6*dive - 5*glide,
-    tilt: tilt + equinox + 1.5*bank - 5*field - 11*dive + 5*glide,
+    zoom: zoom + .13*approach + .095*follow - .036*lift + .5*dive + .22*glide,
+    pan: pan - 2*approach - 2*follow - 2.4*lift + 6*dive - 5*glide,
+    tilt: tilt + equinox + 1.5*bank + 2*lift - 11*dive + 5*glide,
     angle, approach, equinox, glide,
   };
 }

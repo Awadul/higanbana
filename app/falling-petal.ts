@@ -5,8 +5,7 @@ import { petalUV } from "./spider-lily";
 const { sin, cos, PI } = Math;
 const { lerp } = THREE.MathUtils;
 
-// One curled blade of the flower, seen against the lens, in free fall,
-// then almost edge-on as it settles on the water.
+// A single petal leaves the foreground lily and settles on the water.
 export function makePetal(map: THREE.Texture) {
   const geo = new THREE.PlaneGeometry(1,1,24,80);
   const { position, uv } = geo.attributes;
@@ -32,21 +31,9 @@ export function makePetal(map: THREE.Texture) {
   const mesh = new THREE.Mesh(geo,material);
   mesh.frustumCulled = false;
 
-  function animate(time:number, distance:number, width:number, narrow:boolean) {
-    mesh.visible = distance > 4.03 && distance < 7.24;
+  function animate(time:number, distance:number, width:number, narrow:boolean, origin:THREE.Vector3) {
+    mesh.visible = distance > 5 && distance < 7.24;
     if (!mesh.visible) return;
-    if (distance < 4.96) {
-      // The camera grazes a single tepal as it pulls back to reveal the bank.
-      const turn = smooth(4.04,4.92,distance);
-      const near = arc(distance,4.03,4.56,4.96);
-      const size = near * Math.min(20, width * 1.65 + 4.3);
-      const x = lerp(narrow ? .69 : .76, -.235, turn * turn);
-      const y = lerp(narrow ? .31 : .57, .46, turn) + .084*sin(turn * PI);
-      mesh.position.set(width*(x-.5),10*(.5-y),8.16);
-      mesh.scale.setScalar(Math.max(.00001,size));
-      mesh.rotation.set(.16 * cos(turn * 5), .21 * sin(turn * 6 + time*.3), -.53 - 1.71 * turn,"ZXY");
-      return;
-    }
     const fall = smooth(5,6,distance);
     const arcHeight = arc(distance,4.98,5.48,6);
     const lift = smooth(4.99,5.18,distance);
@@ -55,9 +42,9 @@ export function makePetal(map: THREE.Texture) {
     const fade = 1 - smooth(6.96,7.23,distance);
     const at = waterPoint(Math.max(6, distance), narrow);
     const wind = sin(time * 1.28 + distance * 10);
-    const x = lerp(narrow ? .857 : .8,at.x,fall)
+    const x = lerp(.5 + origin.x/width,at.x,fall)
       + arcHeight * (.143 * cos(4.5*fall+.44) + .014*wind);
-    const y = lerp(narrow ? .39 : .727,at.y,fall)
+    const y = lerp(.5 - origin.y/10,at.y,fall)
       - arcHeight * ((narrow ? .186 : .334) + .018*wind);
     const size = (narrow ? .83 : 1.28) * lift * (1 + 1.48*arcHeight) * (1 - .84*glide);
     mesh.position.set((x-.5)*width,(.5-y)*10,6.2 + 2.6*arcHeight);
