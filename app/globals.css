@@ -88,10 +88,16 @@ h2 { font-size: min(8.7vw,14.4svh); margin: .25em 0 .3em }
 .track a[aria-current]::before, .track a:hover::before { width: 8px; height: 8px; background: #e34735 }
 .playback { right: var(--gutter); border-radius: 50%; background: #15151b43 }
 .playback:hover { background: var(--red) }
-dialog { background: var(--paper); color: var(--ink); border: none; width: min(91vw,570px); padding: 0 }
-dialog::backdrop { background: #0c0a08a6; backdrop-filter: blur(6px) }
-dialog nav { padding: clamp(52px,6vw,90px) clamp(28px,5vw,65px) }
-dialog button { position: absolute; right: 12px; top: 8px; font: 34px var(--serif); width: 48px; height: 48px }
+dialog { position:fixed; inset:0; margin:0; padding:0; border:0; width:100%; height:100%; max-width:none; max-height:none; overflow:clip; background:transparent; color:var(--ink) }
+dialog::backdrop { background:transparent }
+.scrim { position:absolute; inset:0; pointer-events:none; background:#0c0a08a6; backdrop-filter:blur(6px) }
+.chapter-panel {
+  position:absolute; inset:0 0 0 auto; width:min(91vw,570px); display:flex; flex-direction:column;
+  overflow:auto; overscroll-behavior:contain;
+  background:radial-gradient(circle at 120% 55%,#c9ac9860,transparent 58%),var(--paper);
+}
+dialog nav { position:relative; margin-block:auto; padding:64px 9% 36px; overflow:clip; flex-shrink:0 }
+dialog button { position: absolute; z-index:1; right: 12px; top: max(8px,env(safe-area-inset-top)); font: 34px var(--serif); width: 48px; height: 48px }
 dialog a { display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #1b19192b; font: clamp(35px,4vw,60px)/1.55 var(--serif) }
 dialog small { font: 600 12px "Manrope Variable", sans-serif; letter-spacing: .08em }
 dialog a:is(:hover,[aria-current]), dialog button:hover { color: var(--red) }
@@ -180,12 +186,11 @@ html:has(dialog[open]) { overflow: hidden }
 @keyframes swell { to {transform:scaleY(.28)} }
 .track div { width:clamp(236px,20vw,390px) }
 .track a { width:28px; margin:0 -14px }
-dialog { background:radial-gradient(circle at 120% 55%,#c9ac9860,transparent 58%),var(--paper); max-height:92svh }
-dialog nav { padding:50px 9% 36px }
-dialog nav::before { content:""; position:absolute; right:-20%; top:13%; height:71%; aspect-ratio:1; border:1px solid #73261a20; border-radius:50%; outline:4px dotted #73261a20; outline-offset:10px; pointer-events:none }
-dialog { overflow-x:hidden }
 dialog a { font-size:clamp(25px,min(4.3svh,7.8vw),46px); min-height:44px; position:relative }
-dialog a:hover { padding-left:6px }
+@media (prefers-reduced-motion:no-preference) {
+  dialog a { transition:color .22s, translate .28s ease-out }
+  dialog a:hover { translate:6px 0 }
+}
 .world[data-cinema=true] ~ :is(header,.track,.act),.world[data-cinema=true] ~ .controls button:not(.cinema) { visibility:hidden }
 .world[data-cinema=true] ~ .controls .cinema { opacity:.63 }
 @media (max-width:700px) {
@@ -209,8 +214,8 @@ dialog a:hover { padding-left:6px }
 .dial { --hour:206deg }
 .short { transform:rotate(var(--hour)) }
 .river { mask-image:radial-gradient(ellipse 52% 82% at 67% 30%, black 15%, transparent 85%), linear-gradient(transparent,black 16%); mask-composite:intersect }
-.dialog-clock { position:absolute; width:80%; top:13%; right:-39%; color:#912d22; opacity:.2; pointer-events:none; transform:rotate(calc(var(--read)*320deg)); transition:transform 1s }
-dialog nav::before { display:none }
+.dialog-clock { position:absolute; width:80%; top:13%; right:-39%; color:#912d22; opacity:.2; pointer-events:none; rotate:calc(var(--read)*320deg); transition:rotate 1s }
+
 .hair { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .hair path { transform-origin:41% 22%; animation:lift 6s ease-in-out infinite alternate }
 @keyframes lift { from { transform:skewY(-3deg) } to { transform:skewY(4deg) } }

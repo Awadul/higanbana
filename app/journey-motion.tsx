@@ -89,19 +89,69 @@ export default function JourneyMotion() {
         gsap.ticker.add(tick,false,true);
         lenis.on("scroll",()=>ScrollTrigger.update());
       }
-      function navigate(event:MouseEvent){
-        if (!lenis || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-        if (!link || !link.hash) return;
-        const target = document.getElementById(link.hash.slice(1));
-        if (!target || !main.contains(target)) return;
-        event.preventDefault();
-        if (location.hash!==link.hash) history.pushState(null,"",link.hash);
+      const dialog = menu.current!;
+      const trigger = main.querySelector<HTMLButtonElement>(".chapters")!;
+      const closeButton = dialog.querySelector("button")!;
+      let pending: HTMLElement | null = null;
+      function visit(target: HTMLElement) {
+        const hash = "#"+target.id;
+        if (location.hash!==hash) history.pushState(null,"",hash);
+        if (!lenis) return target.scrollIntoView({behavior:"instant"});
         const screens = Math.abs(target.offsetTop-window.scrollY) / window.innerHeight;
         lenis.scrollTo(target,{duration:Math.min(1.65,.58+.23*screens),
           easing:t=>t*t*(3-2*t)});
       }
+      function finishClose() {
+        dialog.close();
+        lenis?.start();
+        if (pending) visit(pending);
+        pending = null;
+      }
+      // A single playhead lets Escape reverse even a partially opened panel.
+      const drawer = gsap.timeline({paused:true,onReverseComplete:finishClose})
+        .fromTo(dialog.querySelector(".scrim"),{opacity:0},{opacity:1,duration:.52,ease:"sine.inOut"},0)
+        .fromTo(dialog.querySelector(".chapter-panel"),{xPercent:101},{xPercent:0,duration:.58,ease:"power2.inOut"},0)
+        .fromTo(dialog.querySelector(".dialog-clock"),{rotate:-28},{rotate:0,duration:.56,ease:"power2.out"},.1)
+        .fromTo(dialog.querySelectorAll("a"),{x:22,opacity:0},{x:0,opacity:1,duration:.26,stagger:.024,ease:"power2.out"},.2);
+      function openMenu() {
+        pending = null;
+        lenis?.stop();
+        if (!dialog.open) dialog.showModal();
+        if (reduced) drawer.progress(1).pause();
+        else drawer.timeScale(1).play();
+      }
+      function closeMenu() {
+        if (!dialog.open) return;
+        if (reduced || drawer.progress()===0) {
+          drawer.pause(0,true);
+          finishClose();
+        } else drawer.timeScale(1.35).reverse();
+      }
+      function cancelMenu(event: Event) {
+        event.preventDefault();
+        closeMenu();
+      }
+      function navigate(event:MouseEvent){
+        if (event.target===dialog) return closeMenu();
+        if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+        if (!link || !link.hash) return;
+        const target = document.getElementById(link.hash.slice(1));
+        if (!target || !main.contains(target)) return;
+        if (dialog.contains(link)) {
+          event.preventDefault();
+          pending = target;
+          closeMenu();
+        } else if (lenis) {
+          event.preventDefault();
+          visit(target);
+        }
+      }
+      trigger.addEventListener("click",openMenu);
+      closeButton.addEventListener("click",closeMenu);
+      dialog.addEventListener("cancel",cancelMenu);
       main.addEventListener("click",navigate);
+      if (dialog.open) openMenu();
       let offsets = acts.map(a=>a.offsetTop);
       function measure(){
         const w = world.clientWidth, h = world.clientHeight;
@@ -200,6 +250,9 @@ export default function JourneyMotion() {
         onUpdate:self=>update(self.scroll()),onRefresh:self=>{box=measure();offsets=acts.map(a=>a.offsetTop);update(self.scroll());}});
       update(window.scrollY);
       return ()=>{
+        trigger.removeEventListener("click",openMenu);
+        closeButton.removeEventListener("click",closeMenu);
+        dialog.removeEventListener("cancel",cancelMenu);
         main.removeEventListener("click",navigate);
         main.classList.remove("scroll-scene");
         gsap.ticker.remove(tick);
@@ -248,7 +301,7 @@ export default function JourneyMotion() {
     </div>
     <header>
       <a href="#top" className="brand"><Image src="/mon.svg" alt="" width="43" height="43"/>Higanbana</a>
-      <button className="chapters" aria-haspopup="dialog" onClick={()=>menu.current?.showModal()}>Chapters <span aria-hidden="true"/></button>
+      <button className="chapters" aria-haspopup="dialog">Chapters <span aria-hidden="true"/></button>
     </header>
     <nav className="track" aria-label="Story progress">
       <span>{number(current)}</span>
@@ -271,17 +324,20 @@ export default function JourneyMotion() {
         </svg>
       </button>
     </div>
-    <dialog ref={menu} aria-label="Chapters" onClick={e=>{if(e.target===menu.current)menu.current?.close();}}>
-      <nav>
-        <svg className="dialog-clock" viewBox="-100 -100 200 200" stroke="currentColor" fill="none" aria-hidden="true">
-          <circle r="98" strokeWidth=".5"/><circle r="92" strokeDasharray=".6 4.217" strokeWidth="5"/>
-          <circle r="73" strokeWidth=".35"/><path d="M-59 31L0 0V-90"/><circle r="2" fill="currentColor"/>
-        </svg>
-        <button onClick={()=>menu.current?.close()} aria-label="Close chapters">×</button>
-        {chapters.map(([id,title],i)=><a key={id} href={"#"+id} aria-current={current===i?"step":undefined} onClick={()=>menu.current?.close()}>
-          <small>{number(i)}</small>{title}
-        </a>)}
-      </nav>
+    <dialog ref={menu} aria-label="Chapters">
+      <div className="scrim"/>
+      <div className="chapter-panel">
+        <button aria-label="Close chapters">×</button>
+        <nav>
+          <svg className="dialog-clock" viewBox="-100 -100 200 200" stroke="currentColor" fill="none" aria-hidden="true">
+            <circle r="98" strokeWidth=".5"/><circle r="92" strokeDasharray=".6 4.217" strokeWidth="5"/>
+            <circle r="73" strokeWidth=".35"/><path d="M-59 31L0 0V-90"/><circle r="2" fill="currentColor"/>
+          </svg>
+          {chapters.map(([id,title],i)=><a key={id} href={"#"+id} aria-current={current===i?"step":undefined}>
+            <small>{number(i)}</small>{title}
+          </a>)}
+        </nav>
+      </div>
     </dialog>
   </>;
 }
