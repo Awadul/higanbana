@@ -45,8 +45,9 @@ export function makePetal(map: THREE.Texture) {
     const startY = lerp(.5 - origin.y/10, narrow ? .348 : .71, release);
     const x = lerp(startX,at.x,fall) - gust * (.168 + .021*wind) + .076*sweep;
     const descent = Math.min(1,Math.max(0,(distance-5)/(touchdown-5)));
-    const y = lerp(startY,at.y,descent*descent)
-      - gust * ((narrow ? .062 : .28) + .015*wind) - .055*sin(PI*descent);
+    // Ease the last few centimetres into the surface, then ride the current.
+    const y = lerp(startY,at.y,lerp(descent*descent,1,rest))
+      - gust * ((narrow ? .062 : .28) + .015*wind) - .055*sin(PI*descent)*(1-rest);
     const size = (narrow ? .78 : 1.25) * smooth(5,5.14,distance)
       * (1 + 1.07*gust + .38*sin(fall*PI)) * afloat;
     mesh.position.set((x-.5)*width,(.5-y)*10,6.2 + 2.6*gust);

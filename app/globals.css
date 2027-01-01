@@ -256,7 +256,7 @@ header::after {
   background:linear-gradient(#0e0a12cf,transparent);
   opacity:var(--dark);
 }
-header { opacity:calc(1 - var(--pass)) }
+header { opacity:calc(1 - .24 * var(--pass)) }
 header:hover, header:focus-within { opacity:1 }
 html.lenis { scroll-behavior:auto }
 .scroll-scene .shot { position:fixed; inset:0 0 auto; transform-origin:30% 50% }
@@ -378,11 +378,11 @@ html.lenis { scroll-behavior:auto }
   .track .scrubbing .spindle { scale:1.18 }
 }
 
-.crossing .dial::before {
+:is(.crossing,.replaying) .dial::before {
   content:""; position:absolute; inset:0; border-radius:50%; z-index:-1;
   opacity:var(--enamel,1);
   background:radial-gradient(circle closest-side,#fff9ee 82%,#ebdcc9 95%,#a27d58 98%,#422918 99%,transparent);
 }
 .crossing .dial svg, .replaying .dial svg { transform:none }
-.crossing .short { height:4px }
-.crossing .long { height:2px }
+:is(.crossing,.replaying) .short { height:calc(1px + 3px * var(--enamel,1) + 9px * var(--approach)) }
+:is(.crossing,.replaying) .long { height:calc(1px + var(--enamel,1) * 1px + 3px * var(--approach)) }

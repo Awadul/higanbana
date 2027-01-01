@@ -173,13 +173,13 @@ export function loosePetals(map: THREE.Texture) {
   const pose = new THREE.Object3D();
   return {
     mesh,
-    animate(time: number, p: number, width: number, narrow: boolean) {
+    animate(time: number, p: number, width: number, narrow: boolean, rewind: number) {
       const lift = smoothstep(p, .492, .57) * (1 - smoothstep(p, .58, .63));
       const scatter = 1 - smoothstep(p, .584, .634) + smoothstep(p, .89, 1);
       mesh.count = narrow ? 16 : count;
       for (let i = 0; i < mesh.count; i++) {
         const { x, phase, speed, depth } = motes[i];
-        const clock = time * speed + p * 18;
+        const clock = time * speed + (p-rewind) * 18;
         const t = (clock * .068 + phase) % 1;
         const spin = clock * 1.04 + phase;
         const y = -.12 + t * 1.35 - .043 * sin(clock * 1.2);

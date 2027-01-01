@@ -77,7 +77,7 @@ export default function JourneyMotion() {
           .to(".numbers",{opacity:i===8||i===1?1:0},at)
           .to(".mist",{opacity:[1,1,.9,.04,.05,.12,.72,.87,1][i]},at)
           .to(".dusk",{opacity:[0,0,.22,.11,.08,.28,.7,.28,0][i]},at)
-          .to(".sun",{opacity:[0,0,1,.05,0,.62,.9,.57,0][i]},at);
+          .to(".sun",{opacity:[0,0,1,.05,0,.52,.14,0,0][i],duration:i===7 ? .48:1},at);
       });
 
       // One extra interval beyond the scroll range returns to the cover.
@@ -117,11 +117,12 @@ export default function JourneyMotion() {
           const reveal = smooth(.27,.65,t);
           tl.time(last+t);
           main.style.setProperty("--loop",String(t));
+          main.style.setProperty("--pass",String(push));
           main.style.setProperty("--read",String(1-turn));
           world.style.setProperty("--turn",String(1-turn));
           world.style.setProperty("--approach",String(.65*push));
           world.style.setProperty("--sun-travel",String(1-turn));
-          world.classList.toggle("crossing",t<.65);
+          world.classList.toggle("crossing",t<.32);
           dial.style.setProperty("--enamel",String(1-reveal));
           world.classList.add("replaying");
           dial.style.setProperty("--angle",(14+346*turn)+"deg");
@@ -254,7 +255,7 @@ export default function JourneyMotion() {
         if (reduced) return;
         const {scale,x,y,roll,zoom,pan,tilt,angle,approach,equinox} = cameraAt(p);
         const phase = p - Math.floor(p);
-        const pass = smooth(.21,.41,Math.min(phase,1-phase));
+        const pass = smooth(.14,.48,Math.min(phase,1-phase));
         const dark = smooth(2.31,2.67,p)*(1-smooth(5.31,5.67,p));
         main.style.setProperty("--dark",String(dark));
         main.style.setProperty("--pass",String(pass));
@@ -322,12 +323,12 @@ export default function JourneyMotion() {
         }
         const hour = 206+angle/12;
         dial.style.setProperty("--hour",(hour+(90-hour)*smooth(7,8,p))+"deg");
-        tl.time(Math.floor(p)+smooth(.08,.92,phase));
+        tl.time(Math.floor(p)+smooth(0,1,phase));
         if (p<5.6) figure.style.opacity = "0";
         if (p>=5.6) dial.style.opacity = String(smooth(7.22,7.42,p)*(1-.23*smooth(7.67,8,p)));
         acts.forEach((act,i)=>{
           const delta = i-p;
-          const opacity = 1-smooth(.16,.47,Math.abs(delta));
+          const opacity = 1-smooth(.14,.5,Math.abs(delta));
           act.inert = opacity < .1;
           act.style.opacity = String(opacity);
           act.style.pointerEvents = opacity < .1 ? "none" : "";

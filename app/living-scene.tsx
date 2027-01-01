@@ -80,7 +80,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
   window.addEventListener("pointermove", breeze, { passive: true });
   observer.observe(host);
   resize();
-  let first = true, lastProgress = -1;
+  let first = true, lastProgress = -1, lastWindPhase = -1;
   // Render after Lenis and ScrollTrigger have advanced the camera this frame.
   function draw() {
     const now = performance.now();
@@ -90,7 +90,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     if (texturesReady < 2 || lost || document.hidden || (!loop && paused.current && !dirty && p === lastProgress)) { last = now; return; }
     // Keep the silk in the same animation frame as scroll-driven text.
     // Once the camera rests, only the wind needs to keep rendering.
-    if (!dirty && p === lastProgress && now - last < 1000 / 48) return;
+    if (!loop && !dirty && p === lastProgress && now - last < 1000 / 48) return;
     // Drop the WebGL pixel budget only after sustained missed frames.
     // Keep typography at native resolution and avoid resizing on each swipe.
     if (!dirty && !paused.current && p !== lastProgress && quality > .7) {
@@ -115,17 +115,19 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const returnHome = smoothstep(distance, 7.16, 7.62);
     const macro = approach * (1 - retreat);
 
-    if (lastProgress >= 0 && dt) {
-      gust = THREE.MathUtils.clamp(gust * Math.exp(-4 * dt) + (p-lastProgress)*32, -4, 4);
+    const windPhase = p-rewind;
+    if (lastWindPhase >= 0 && dt) {
+      gust = THREE.MathUtils.clamp(gust * Math.exp(-4 * dt) + (windPhase-lastWindPhase)*32, -4, 4);
     }
-    silk.animate(dt, p-rewind, width, narrow, cursor, gust);
-    veil.animate(time, p, width, narrow);
+    lastWindPhase = windPhase;
+    silk.animate(dt, windPhase, width, narrow, cursor, gust);
+    veil.animate(time, p, width, narrow, rewind);
     passage.animate(time, p, width, gust);
     const fieldView = retreat * (1 - river);
     silk.mesh.position.y = -2.45 * fieldView;
     veil.mesh.position.y = -3.15 * fieldView;
     field.animate(time, p, width, narrow, shot);
-    leaves.animate(time, p, width, narrow);
+    leaves.animate(time, p, width, narrow, rewind);
 
     const sunset = smoothstep(p,.145,.236)*(1-smoothstep(p,.26,.35));
     key.color.setRGB(1,.87-.36*sunset,.73-.51*sunset);
@@ -168,13 +170,13 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     bud.group.scale.setScalar(distance < 4 ? size : distance < 5 ? closeSize : fieldSize);
     // The final bloom grows out of the watch rather than entering from off screen.
     if (distance > 7) {
-      const unfold = smoothstep(distance,7.58,8);
+      const unfold = smoothstep(distance,7.48,8);
       bud.group.scale.multiplyScalar(1-smoothstep(distance,7,7.22)+unfold);
       bud.group.position.x += width * (.045*unfold - .09*(1-unfold)*smoothstep(distance,7.22,7.58));
       bud.group.position.y -= narrow ? .29*unfold : .65*unfold;
     }
     const open = smoothstep(distance, 3.46, 4.02);
-    const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(distance, 7.62, 8);
+    const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(distance, 7.55, 8);
     bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
     // Carry the same bloom down to the small second stem on the cover.
     if (loop > 0) {
@@ -195,7 +197,7 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     bud.group.localToWorld(veil.bud.set(0, .32, 0));
     const swing = Math.sin(1.37*time + (distance-3)*6);
     veil.bend.copy(veil.bud);
-    veil.bend.x -= width * (narrow ? .28 : .23);
+    veil.bend.x -= width * (narrow ? .18 : .23);
     veil.bend.y += 1.55 + .52*swing;
     veil.bend.z += 1.7;
     // Bank along the hem, then bring the point of contact toward frame centre.

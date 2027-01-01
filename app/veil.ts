@@ -21,8 +21,8 @@ export function makeVeil() {
         float z = .8 * sin(7.5 * s - t) + tilt * v * width + .27 * crease + hem;
         float y = -4.95 + 2.42 * r + .31 * sin(10. * s - t * .76);
         y += uSweep * (1.55 + r * 5.65 + .57 * sin(8. * s - t));
-        y += uNarrow * uSweep * (4.1 * (1. - r) - 1.1 * r);
-        y += width * (v + .14 * crease) + .55 * tilt + hem;
+        y += uNarrow * uSweep * (3.45 * (1. - r) - 1.42 * r);
+        y += (1. - .22 * uNarrow) * (width * (v + .14 * crease) + .55 * tilt) + hem;
         float x = uWidth * (s - .5) - .55 * v * uSweep + .25 * z;
         return vec3(x, y, z + .7);
       }
@@ -148,15 +148,16 @@ export function makeVeil() {
   thread.frustumCulled = false;
   return {
     mesh, thread, bud, bend,
-    animate(time: number, p: number, width: number, narrow: boolean) {
+    animate(time: number, p: number, width: number, narrow: boolean, rewind: number) {
       const { smoothstep } = THREE.MathUtils;
       const sweep = smoothstep(p, .245, .379) * (1 - smoothstep(p * 8, 3.27, 3.98));
       thread.visible = p * 8 > 2.84 && p * 8 < 3.8;
-      uniforms.uTime.value = time;
+      // Match the opening folds without replaying the stitch highlight.
+      uniforms.uTime.value = time - rewind * 12 / .68;
       uniforms.uWidth.value = width;
       uniforms.uProgress.value = p;
       uniforms.uSweep.value = sweep;
-      uniforms.uAlpha.value = .77 + .19 * sweep - .37 * smoothstep(p, .51, .6) + .31 * smoothstep(p, .8, .97);
+      uniforms.uAlpha.value = .77 + .06 * rewind + .19 * sweep - .37 * smoothstep(p, .51, .6) + .31 * smoothstep(p, .8, .97);
       uniforms.uNarrow.value = narrow ? 1 : 0;
     },
   };
