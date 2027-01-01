@@ -96,10 +96,50 @@ export function River({ paused }: { paused: boolean }) {
   return <canvas className="river" ref={ref} />;
 }
 
+function Wheel({teeth, radius, speed}: {teeth:number; radius:number; speed:number}) {
+  const pitch = 360/teeth;
+  return <g style={{transform:"rotate(calc(var(--angle) * "+speed+"))"}}>
+    <circle r={radius-4} stroke="url(#brass)" strokeWidth="7"/>
+    {Array.from({length:teeth},(_,i)=>
+      <path key={i} transform={"rotate("+i*pitch+")"} d={"M-2 "+(1-radius)+"l.6 -5h2.8l.6 5"} fill="#ba8752" stroke="#674428" strokeWidth=".45"/>)}
+    {Array.from({length:6},(_,i)=>
+      <path key={i} transform={"rotate("+i*60+")"} d={"M-5 0L-2 "+(6-radius)+"h4L5 0Z"} fill="url(#brass)" stroke="#765139" strokeWidth=".6"/>)}
+    <circle r="10" fill="url(#brass)" stroke="#3d231d"/>
+    <circle r="5" fill="#392424" stroke="#ffe8be"/>
+  </g>;
+}
+
 export function Clock() {
   const roman = "XII I II III IV V VI VII VIII IX X XI".split(" ");
   return <div className="dial">
     <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor">
+      <defs>
+        <linearGradient id="brass" x2=".82" y2="1">
+          {["#563423","#d39458","#fff0c8","#906039","#4b2e23","#dfa766","#fff5d5","#70452e"].map((color,i)=>
+            <stop key={color} offset={i/7} stopColor={color}/>)}
+        </linearGradient>
+        <radialGradient id="enamel" cx=".4" cy=".32" r=".7">
+          <stop stopColor="#fffaf0"/><stop offset=".76" stopColor="#e9d8bd"/><stop offset="1" stopColor="#9b6946"/>
+        </radialGradient>
+      </defs>
+      <g style={{opacity:"var(--approach)"}}>
+        <circle r="193" fill="url(#enamel)" stroke="url(#brass)" strokeWidth="13"/>
+        <circle r="184" stroke="#50352c" strokeWidth=".8"/>
+        <circle r="148" stroke="url(#brass)" strokeWidth="3"/>
+        <circle r="114" fill="#271c1a" stroke="url(#brass)" strokeWidth="6"/>
+        <circle r="104" stroke="#966743" strokeDasharray=".6 2" strokeWidth="7"/>
+        <g transform="translate(-61 44)"><Wheel radius={28} teeth={20} speed={-1.6}/></g>
+        <g transform="translate(48 -65)"><Wheel radius={34} teeth={24} speed={-4/3}/></g>
+        <g transform="translate(54 50)"><Wheel radius={25} teeth={18} speed={-16/9}/></g>
+        <g className="watch-balance" stroke="url(#brass)">
+          <circle cx="48" cy="-65" r="20" strokeWidth="2"/>
+          <path d="M28 -65H68" strokeWidth="3"/>
+          <circle cx="48" cy="-65" r="4" fill="#8a1815"/>
+        </g>
+        <Wheel radius={45} teeth={32} speed={1}/>
+        <circle r="119" stroke="#946741"/>
+        <circle r="125" stroke="#aa805e" strokeWidth="2" strokeDasharray=".6 3.327"/>
+      </g>
       <circle r="197" strokeWidth=".6" />
       <circle r="188" strokeWidth="2" strokeDasharray=".6 3.337" />
       <circle r="150" strokeWidth=".4" />

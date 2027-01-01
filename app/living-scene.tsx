@@ -115,8 +115,11 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     field.animate(time, p, width, narrow);
     leaves.animate(time, p, width, narrow);
     falling.animate(time, p*8, width, narrow);
-    rim.intensity = 1.8 + macro * 1.15 + .7 * returnHome;
-    key.position.x = -2 + 3 * approach - 4 * retreat;
+    const sunset = smoothstep(p,.145,.236)*(1-smoothstep(p,.26,.35));
+    key.color.setRGB(1,.87-.36*sunset,.73-.51*sunset);
+    rim.color.setRGB(1-.55*sunset,.74,.65+.35*sunset);
+    rim.intensity = 1.8 + sunset * 2.2 + macro * 1.15 + .7 * returnHome;
+    key.position.x = -2 + 8*sunset + 3 * approach - 4 * retreat;
     // The opening stem drifts under the veil. The smaller bud behind it
     // becomes the macro subject, then recedes into the flowering bank.
     const [opening, bud] = lilies;
@@ -124,8 +127,8 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const heroY = narrow ? .818 - .086 * gather : .875 - .072 * gather;
     opening.group.visible = sweep < 1;
     if (opening.group.visible) {
-      opening.group.position.set((heroX + .51 * sweep - .5) * width, (.5 - heroY - .58 * sweep) * 10, 2);
-      opening.group.scale.setScalar(narrow ? Math.min(width, 6) * .126 : Math.min(width * .073, 1.16));
+      opening.group.position.set((heroX + .115*sunset + .51 * sweep - .5) * width, (.5 - heroY - .087*sunset - .58 * sweep) * 10, 2);
+      opening.group.scale.setScalar((1-.29*sunset)*(narrow ? Math.min(width, 6) * .126 : Math.min(width * .073, 1.16)));
       opening.animate(.48 + .42 * gather, time, .15 * gather);
     }
     const tablet = !narrow && width < 12.5;

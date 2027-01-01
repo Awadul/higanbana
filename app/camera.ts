@@ -4,8 +4,8 @@
 const path = [
   // portrait scale, x, y, roll, valley zoom, x, y, minute hand
   [1,     0,   0,  0,    1.22,  0,   0,   0],
-  [1.39,  4,   4, -3.6,  1.31, -3,  -2, 108],
-  [1.14, 10,  -3,  1.2,  1.17, -1,  -5, 420],
+  [1.54,  8,   4, -6.5,  1.52, -5,  -3, 108],
+  [.64,  1,   1,  0.4,  1.06,  2,  -1, 420],
   [1.87, 14, -28,  5.2,  1.25,  3,  -8, 690],
   [2.26, 27, -43, -3,    1.45,  5, -11, 730],
   [1.48, 18, -15, -1,    1.15,  1,  -7, 790],
@@ -26,20 +26,20 @@ export function cameraAt(distance: number) {
     return v + m*t + t*t*(3*(c[k]-v) - 2*m - n + t*(2*(v-c[k])+m+n));
   });
   // Fly in toward the pin, arc out into the light, then bank into the sleeve.
-  const approach = arc(distance,0,.62,1.12);
-  const equinox = arc(distance,1,1.56,2.1);
+  const approach = smooth(.05,.88,distance)*(1-smooth(1.12,1.74,distance));
+  const equinox = smooth(1.16,1.88,distance)*(1-smooth(2.08,2.72,distance));
   const sleeve = arc(distance,2,2.66,3.3);
   const field = arc(distance,4.2,4.8,5.52);
   const dive = arc(distance,5.02,5.74,6.6);
   const glide = arc(distance,6,6.46,7.15);
   return {
-    scale: scale + .45*approach + .18*equinox + .32*sleeve,
-    x: x - 5*approach - 9*equinox + 3*sleeve,
-    y: y + 3*approach + 5*equinox - 8*sleeve,
-    roll: roll - 7*approach + 6*equinox + 9*sleeve,
-    zoom: zoom + .19*approach + .11*equinox + .21*field + .5*dive + .22*glide,
-    pan: pan - 4*approach + 5*equinox - 6*field + 6*dive - 5*glide,
-    tilt: tilt + 3*equinox - 5*field - 11*dive + 5*glide,
+    scale: scale + .16*approach + .32*sleeve,
+    x: x - 5*approach + 5*equinox + 3*sleeve,
+    y: y + 3*approach - 8*sleeve,
+    roll: roll - 2*approach + 9*sleeve,
+    zoom: zoom + .13*approach + .21*field + .5*dive + .22*glide,
+    pan: pan - 2*approach - 6*field + 6*dive - 5*glide,
+    tilt: tilt + equinox - 5*field - 11*dive + 5*glide,
     angle, approach, equinox, glide,
   };
 }

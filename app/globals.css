@@ -268,8 +268,8 @@ html.lenis { scroll-behavior:auto }
 }
 .dial :is(.hand,.pin) { opacity:var(--hands,1) }
 .sun {
-  scale:calc(1 + 2.45 * var(--equinox));
-  translate:calc((var(--sun-travel) - 1) * 28vw) calc(11vh * var(--equinox) + 112% * var(--journey));
+  scale:calc(1 + .34 * var(--equinox));
+  translate:var(--sun-x,0px) var(--sun-y,calc(112% * var(--journey)));
   overflow:hidden;
 }
 .sun::after {
@@ -292,3 +292,27 @@ html.lenis { scroll-behavior:auto }
 @media (max-width:700px), (max-aspect-ratio:7/10) {
   .river { top:calc(36% - 13% * var(--glide)); height:calc(64% + 13% * var(--glide)) }
 }
+/* The watch opens onto the hillside. Retain the figure as the paper fades. */
+.world:not(.crossing) .portrait img {
+  mask-image: linear-gradient(transparent .65%,black 1.1%), url("/crossing.svg"), linear-gradient(rgb(0 0 0 / var(--backdrop,1)) 0 100%);
+  mask-size:100% 100%;
+  mask-composite:intersect,add;
+}
+.dial svg { display:block }
+.dial::after {
+  content:""; position:absolute; inset:3%; border-radius:50%; opacity:var(--approach);
+  background:linear-gradient(120deg,transparent 37%,#fff5dc24 44%,#fff9ec6b 48%,transparent 49%,#fff8dd21 52%,transparent 60%) 0 0 / 310% 100%;
+  background-position:calc(var(--turn,0) * 100%) 0;
+  box-shadow:inset 4px 7px 16px #38180772,inset -3px -4px 6px #ffefce;
+}
+.hand { height:calc(1px + 3px * var(--approach)); box-shadow:0 3px 4px rgb(25 12 9 / calc(.5 * var(--approach))) }
+.short { background:linear-gradient(#41211b,#bd8d51,#341d1a); height:calc(1px + 9px * var(--approach)); clip-path:polygon(0 0,85% 20%,100% 50%,85% 80%,0 100%) }
+.pin { scale:calc(1 + 1.4 * var(--approach)); transform-origin:0 0; background:radial-gradient(circle at 34% 26%,#ffb294,#a42119 37%,#570f07 78%) }
+.horizon { position:absolute; inset:0; opacity:var(--equinox);
+  background:radial-gradient(ellipse 32% 26% at 81% 29%,#ffb36055,transparent),linear-gradient(113deg,#141f4188,#46558155 50%,#eb965022 75%);
+  mix-blend-mode:multiply;
+}
+.watch-balance { transform-origin:48px -65px; animation:beat 1.2s ease-in-out infinite alternate }
+@keyframes beat { from { transform:rotate(-38deg) } to { transform:rotate(38deg) } }
+.world[data-paused=true] .watch-balance { animation-play-state:paused }
+@media (prefers-reduced-motion:reduce) { .watch-balance { animation:none } }

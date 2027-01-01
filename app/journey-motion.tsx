@@ -17,7 +17,7 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 // The sky, valley and river are lit independently from the foreground.
 const light = [
   // portrait, haze, night, reflection
-  [1,1,0,0], [1,.93,0,0], [.86,.56,.14,0],
+  [1,1,0,0], [.26,.84,0,0], [1,.15,.02,0],
   [.48,.14,.94,0], [.08,.12,.87,0], [0,.16,.68,0],
   [0,.15,.06,.94], [.96,.33,0,.65], [0,.74,0,0],
 ];
@@ -55,6 +55,7 @@ export default function JourneyMotion() {
     const panels = acts.map(act=>act.querySelector<HTMLElement>(".shot")!);
     const portrait = world.querySelector<HTMLElement>(".portrait")!;
     const valley = world.querySelector<HTMLElement>(".valley")!;
+    const sun = world.querySelector<HTMLElement>(".sun")!;
     const dial = world.querySelector<HTMLElement>(".dial")!;
     const media = gsap.matchMedia();
     const last = acts.length-1;
@@ -70,12 +71,12 @@ export default function JourneyMotion() {
           .to(".haze",{opacity:haze},at)
           .to(".night",{opacity:night},at)
           .to(".river",{opacity:reflection},at)
-          .to(".dial",{opacity:[1,1,.95,.48,.1,0,0,.55,.88][i]},at)
-          .to(".dial svg",{opacity:[.12,.46,.48,.7,.5,0,0,.86,.88][i]},at)
-          .to(".numbers",{opacity:i===8?1:0},at)
-          .to(".mist",{opacity:[1,1,.96,.04,.05,.12,.72,.87,1][i]},at)
+          .to(".dial",{opacity:[1,1,0,.48,.1,0,0,.55,.88][i]},at)
+          .to(".dial svg",{opacity:[.12,1,.48,.7,.5,0,0,.86,.88][i]},at)
+          .to(".numbers",{opacity:i===8||i===1?1:0},at)
+          .to(".mist",{opacity:[1,1,.9,.04,.05,.12,.72,.87,1][i]},at)
           .to(".dusk",{opacity:[0,0,.22,.11,.08,.28,.7,.28,0][i]},at)
-          .to(".sun",{opacity:[0,0,.74,.05,0,.62,.9,.57,0][i]},at);
+          .to(".sun",{opacity:[0,0,1,.05,0,.62,.9,.57,0][i]},at);
       });
       const lenis = reduced ? null : new Lenis({
         lerp:.115, smoothWheel:true, syncTouch:false,
@@ -105,7 +106,7 @@ export default function JourneyMotion() {
       function measure(){
         const w = world.clientWidth, h = world.clientHeight;
         const pw = portrait.offsetWidth, ph = portrait.offsetHeight;
-        return {w,h,pw,ph,left:portrait.offsetLeft,top:portrait.offsetTop,
+        return {w,h,pw,ph,sunSize:sun.offsetWidth,sunLeft:sun.offsetLeft,sunTop:sun.offsetTop,left:portrait.offsetLeft,top:portrait.offsetTop,
           narrow:w/h<.7 || (w<=700 && w<h)};
       }
       let box = measure();
@@ -125,16 +126,42 @@ export default function JourneyMotion() {
         world.style.setProperty("--approach",String(approach));
         world.style.setProperty("--equinox",String(equinox));
         world.style.setProperty("--glide",String(glide));
-        world.style.setProperty("--sun-travel",String(smooth(1,2,p)));
-        world.style.setProperty("--eclipse",String(arc(p,1.08,1.53,1.96)));
-        // Change masks only while the figure is entirely out of view.
+        world.style.setProperty("--sun-travel",String(smooth(1.18,1.97,p)));
+        world.style.setProperty("--eclipse",String(.58*arc(p,1.17,1.55,1.91)));
+        const reveal = smooth(1.08,1.63,p)*(1-smooth(2.2,2.69,p));
+        world.style.setProperty("--backdrop",String(1-reveal));
+        world.style.setProperty("--turn",String(smooth(.12,1.7,p)));
         world.classList.toggle("crossing", p>=5.6);
         portrait.style.transform = "translate3d("+x+"%,"+y+"%,0) rotate("+roll+"deg) scale("+scale+")";
         valley.style.transform = "translate3d("+pan+"%,"+tilt+"%,0) scale("+zoom+")";
         dial.style.setProperty("--angle",angle+"deg");
         // The last ring starts flat on the water. Invert the portrait's
         // camera transform to lock its centre to the travelling petal.
-        if (p>=5.6) {
+        if (p<=0 || p>=2.8) {
+          sun.style.removeProperty("--sun-x");
+          sun.style.removeProperty("--sun-y");
+        }
+        if (p>0 && p<2.8) {
+          // Project the spindle onto the sun's path, independent of portrait aspect.
+          const {w,h,pw,ph,left,top,narrow} = box;
+          const lock = smooth(0,.82,p)*(1-smooth(2.06,2.8,p));
+          const pull = smooth(1.09,1.96,p);
+          const cx = w*((narrow ? .62:.735) + (narrow ? .12:.07)*pull);
+          const cy = h*((narrow ? .266:.485) - (narrow ? .076:.21)*pull);
+          const {sunLeft,sunTop,sunSize} = box;
+          const release = smooth(2.12,2.8,p);
+          sun.style.setProperty("--sun-x",((cx-sunLeft-sunSize/2)*(1-release))+"px");
+          sun.style.setProperty("--sun-y",((cy-sunTop-sunSize/2)*(1-release)+release*sunSize*1.12*p/last)+"px");
+          const rad = roll*Math.PI/180;
+          const dx = (cx-left-pw*(.39+x/100))/scale;
+          const dy = (cy-top-ph*(.28+y/100))/scale;
+          const tx = (dx*Math.cos(rad)+dy*Math.sin(rad)-pw*.11)*lock;
+          const ty = (dy*Math.cos(rad)-dx*Math.sin(rad)-pw*.395+ph*.213)*lock;
+          const diameter = narrow ? Math.min(w*.95,h*.44) : Math.min(w*.55,h*.94);
+          const size = 1+lock*(diameter*(1-.71*pull)/(.79*pw*scale)-1);
+          const bank = approach*(22-46*smooth(.68,1.59,p));
+          dial.style.transform = "translate3d("+tx+"px,"+ty+"px,0) perspective("+pw*1.65+"px) rotateY("+bank+"deg) rotateX("+(-11*approach)+"deg) scale("+size+")";
+        } else if (p>=5.6) {
           const {w,h,pw,ph,left,top,narrow} = box;
           const point = waterPoint(p,narrow);
           const rise = smooth(7,7.88,p);
@@ -181,11 +208,13 @@ export default function JourneyMotion() {
         main.style.removeProperty("--dark");
         main.style.removeProperty("--pass");
         portrait.style.transform = valley.style.transform = "";
+        sun.style.removeProperty("--sun-x");
+        sun.style.removeProperty("--sun-y");
         dial.style.removeProperty("--angle");
         dial.style.removeProperty("--hour");
         dial.style.removeProperty("--hands");
         dial.style.transform = "";
-        for(const name of ["approach","equinox","glide","sun-travel","eclipse"]) world.style.removeProperty("--"+name);
+        for(const name of ["approach","equinox","glide","sun-travel","eclipse","backdrop","turn"]) world.style.removeProperty("--"+name);
         world.classList.remove("crossing");
       };
     });
@@ -200,6 +229,7 @@ export default function JourneyMotion() {
       <div className="sun"/>
       <div className="dusk"/>
       <div className="daybreak"/>
+      <div className="horizon"/>
       <div className="portrait">
         <Image src="/red-spider-lily.jpg" alt="" fill preload unoptimized/>
         <svg className="hair" viewBox="0 0 734 1068" fill="none" stroke="#181820">
