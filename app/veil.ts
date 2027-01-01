@@ -48,7 +48,7 @@ export function makeVeil() {
       }
     `,
     fragmentShader: `
-      uniform float uAlpha, uNarrow, uSweep;
+      uniform float uAlpha, uNarrow, uSweep, uProgress;
       varying vec2 tex;
       varying vec3 normalView;
       varying vec3 tangentView;
@@ -67,6 +67,13 @@ export function makeVeil() {
         ink += vec3(.085,.091,.11) * sheen * weave + vec3(.055,.058,.068) * edge;
         ink += vec3(.17,.015,.006) * (1. - smoothstep(.002,.006, tex.y)) * (.5 + .5 * uSweep);
         ink += vec3(.042,.038,.033) * trim * smoothstep(.1, 2., glint);
+        // The highlight glides down the bias to the first loose stitch.
+        float stage = uProgress * 8. - 3.;
+        float run = smoothstep(-.19,.06,stage);
+        vec2 delta = tex - mix(vec2(.87,.41),vec2(.685,0.),run);
+        float pool = exp(-110.*delta.x*delta.x - 19.*delta.y*delta.y);
+        float flash = smoothstep(-.24,-.07,stage)*(1.-smoothstep(.05,.33,stage));
+        ink += vec3(.37,.105,.043)*pool*flash*(.24 + sheen + trim);
         float alpha = uAlpha * (.69 + .28 * edge + .08 * sheen + .09 * trim);
         float reveal = smoothstep(.39, .595, tex.x);
         alpha *= 1. - uSweep * (1. - reveal) * (.99 - .48 * uNarrow);
@@ -81,40 +88,43 @@ export function makeVeil() {
   shader.forceSinglePass = true;
   // Unpick the lower seam of this exact panel. Both surfaces evaluate the
   // same displacement at their point of contact, including while paused.
-  const bud = new THREE.Vector2();
+  const bud = new THREE.Vector3();
+  const bend = new THREE.Vector3();
   const thread = new THREE.Mesh(
     new THREE.PlaneGeometry(1,1,190,4),
     new THREE.ShaderMaterial({
-      uniforms: { ...uniforms, bud: { value: bud } },
-      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { ...uniforms, bud: { value: bud }, bend: { value: bend } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `
         uniform float uTime, uWidth, uSweep, uNarrow, uProgress;
-        uniform vec2 bud;
+        uniform vec3 bud, bend;
         varying vec2 coord;
         ${ribbon}
-        vec2 looseEnd(float t) {
+        vec3 looseEnd(float t) {
           float stage = uProgress * 8. - 3.;
-          float released = smoothstep(.01,.47,stage);
-          float pull = smoothstep(.5,.925,stage);
-          vec2 fixedPoint = ribbon(vec2(.813, 0.)).xy;
-          vec2 stitched = ribbon(vec2(.813 - .337 * t, 0.)).xy;
+          float released = smoothstep(.05,.46,stage);
+          float pull = smoothstep(.49,.81,stage);
+          // The tail stays stitched as the tip lifts, then slips free.
+          vec3 root = ribbon(vec2(.685, 0.));
+          vec3 stitch = ribbon(vec2(.685 - .213 * t, 0.));
           float s = pull + t * (1. - pull);
           float a = 1. - s;
           float swing = sin(1.37 * uTime + stage * 6.);
-          vec2 c1 = vec2(-uWidth * (.19 + .025*swing), -3.1 + .83 * swing + 1.65*uNarrow);
-          vec2 c2 = vec2(-uWidth * (.39 - .034*swing), 4.5 + .57 * swing);
-          vec2 arc = a*a*a*fixedPoint + 3.*a*a*s*c1 + 3.*a*s*s*c2 + s*s*s*bud;
-          arc += sin(s*3.141593)*vec2(.29*cos(s*7.+stage*3.), .24*sin(9.*s+stage*3.+.84*uTime)+.14*sin(16.*s+.66*uTime));
-          return mix(stitched,arc,released);
+          vec3 c1 = root + vec3(-.31*uWidth, -1.65 + .52*swing, 1.2);
+          vec3 c2 = bend;
+          vec3 arc = a*a*a*root + 3.*a*a*s*c1 + 3.*a*s*s*c2 + s*s*s*bud;
+          arc += sin(s*3.141593)*vec3(.24*cos(s*7.+stage*3.), .21*sin(9.*s+stage*3.+.84*uTime), .42*sin(6.*s+uTime));
+          float peel = smoothstep(0.,1.,released - .36*(1.-t)*(1.-released));
+          return mix(stitch,arc,peel);
         }
         void main() {
           float t = uv.x;
-          vec2 c = looseEnd(t);
-          vec2 d = normalize(looseEnd(t+.001) - c + vec2(.000001,0.));
-          float r = .009 + .006*sin(3.14159*t) + .002*cos(14.*t + .45*uTime);
-          c += vec2(-d.y,d.x) * (uv.y*2.-1.) * r;
+          vec3 c = looseEnd(t);
+          vec2 d = normalize(looseEnd(t+.001).xy - c.xy + vec2(.000001,0.));
+          float r = .013 + .006*sin(3.14159*t) + .002*cos(14.*t + .45*uTime);
+          c.xy += vec2(-d.y,d.x) * (uv.y*2.-1.) * r * (1.-.7*smoothstep(.88,1.,t));
           coord = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(c,7.,1.);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(c,1.);
         }
       `,
       fragmentShader: `
@@ -123,10 +133,10 @@ export function makeVeil() {
         void main() {
           float stage = uProgress * 8. - 3.;
           float v = abs(coord.y * 2. - 1.);
-          float glint = exp(-680. * pow(abs(coord.x - smoothstep(.09,.85,stage)),2.));
+          float glint = exp(-680. * pow(abs(coord.x - smoothstep(.03,.46,stage)),2.));
           float weave = .6 + .4 * cos(coord.x*327. - uTime);
-          vec3 color = vec3(.31,.005,.003) + vec3(.32,.021,.009) * (1.-v) * weave + glint*vec3(.21,.041,.016);
-          float alpha = smoothstep(-.16,.11,stage) * (1. - smoothstep(.73,.92,stage));
+          vec3 color = vec3(.31,.005,.003) + vec3(.32,.021,.009) * (1.-v) * weave + glint*vec3(.68,.32,.11);
+          float alpha = smoothstep(-.16,.11,stage) * (1. - smoothstep(.63,.8,stage));
           gl_FragColor = vec4(color, alpha * (1.-smoothstep(.59,1.,v)));
           #include <colorspace_fragment>
         }
@@ -137,11 +147,11 @@ export function makeVeil() {
   thread.renderOrder = 16;
   thread.frustumCulled = false;
   return {
-    mesh, thread, bud,
+    mesh, thread, bud, bend,
     animate(time: number, p: number, width: number, narrow: boolean) {
       const { smoothstep } = THREE.MathUtils;
-      const sweep = smoothstep(p, .245, .379) * (1 - smoothstep(p, .38, .505));
-      thread.visible = p * 8 > 2.84 && p * 8 < 3.92;
+      const sweep = smoothstep(p, .245, .379) * (1 - smoothstep(p * 8, 3.27, 3.98));
+      thread.visible = p * 8 > 2.84 && p * 8 < 3.8;
       uniforms.uTime.value = time;
       uniforms.uWidth.value = width;
       uniforms.uProgress.value = p;

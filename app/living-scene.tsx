@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
+import { silkShot } from "./camera";
 import { makeSilk } from "./silk";
 import { spiderLily } from "./spider-lily";
 import { makeVeil } from "./veil";
@@ -132,10 +133,12 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       opening.animate(.48 + .42 * gather, time, .15 * gather);
     }
     const tablet = !narrow && width < 12.5;
-    const closeX = narrow ? .695 : tablet ? .813 : .761;
+    const closeX = narrow ? lerp(.598, .695, retreat) : tablet ? .813 : .761;
     const closeY = narrow ? .306 : .605;
-    const moveUp = smoothstep(p, .317, .462);
-    const moveIn = smoothstep(p, .373, .465);
+    const distance = p * 8;
+    const { follow, contact, bank } = silkShot(distance);
+    const moveUp = smoothstep(distance, 2.64, 3.56);
+    const moveIn = smoothstep(distance, 2.96, 3.59);
     const moveOut = smoothstep(p, .515, .575);
     const moveDown = smoothstep(p, .548, .656);
     const reappear = smoothstep(p, .885, .98);
@@ -145,15 +148,35 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     const budY = narrow
       ? 1.22 - (1.22 - closeY) * moveUp + .83 * moveDown - .83 * smoothstep(p, .777, .903)
       : .971 - (.971 - closeY) * approach + .204 * retreat + .571 * river - .755 * returnHome;
-    const mobileSize = Math.min(width, 5.85) * (.123 + .064 * macro + .021 * returnHome);
+    const mobileSize = Math.min(width, 5.85) * (.123 + lerp(.051, .064, retreat) * macro + .021 * returnHome);
     const desktopSize = Math.min(width * (tablet ? .069 : .077), 1.35)
       * (.47 + 1.20 * macro + .426 * retreat - .38 * river + .79 * returnHome);
     bud.group.position.set((budX - .5) * width, (.5 - budY) * 10, 1.66 + 1.84 * macro);
     bud.group.scale.setScalar(narrow ? mobileSize : desktopSize);
-    veil.bud.set(bud.group.position.x, bud.group.position.y + .24 * bud.group.scale.y);
-    const open = smoothstep(p, .392, .503);
-    const bloom = lerp(.245, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(p, .845, 1);
-    bud.animate(bloom, time, -.24 + .86 * approach + .42 * retreat - 1.16 * returnHome);
+    const open = smoothstep(distance, 3.46, 4.02);
+    const bloom = lerp(.16, 1, open) - .70 * smoothstep(p, .734, .818) + .70 * smoothstep(p, .845, 1);
+    bud.animate(bloom, time, -.24 + .86 * approach - .37 * follow + .42 * retreat - 1.16 * returnHome);
+    // The local throat moves with the flower's bend, scale and rotation.
+    bud.group.localToWorld(veil.bud.set(0, .32, 0));
+    const swing = Math.sin(1.37*time + (distance-3)*6);
+    veil.bend.copy(veil.bud);
+    veil.bend.x -= width * (narrow ? .28 : .23);
+    veil.bend.y += 1.55 + .52*swing;
+    veil.bend.z += 1.7;
+    // Bank along the hem, then bring the point of contact toward frame centre.
+    // Zoom around the moving subject so the push never crops the bud.
+    const zoom = 1 + (narrow ? .24 : .34) * follow;
+    const aimX = lerp(veil.bend.x, veil.bud.x, contact);
+    const aimY = lerp(veil.bend.y, veil.bud.y, contact);
+    camera.position.x = follow * aimX * (narrow ? .82 : .72);
+    camera.position.y = follow * (aimY * .64 + (narrow ? .42 : -.46)) - .52 * bank;
+    rim.intensity += follow * contact * 1.45;
+    key.position.x += 3.8 * bank;
+    camera.rotation.z = bank * (narrow ? .105 : .18);
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
     renderer.render(scene, camera);
     lastProgress = p;
     dirty = false;

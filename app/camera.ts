@@ -14,6 +14,15 @@ const path = [
   [.86,   1,   3,  0,    1.07,  2, -12,  14],
 ];
 
+// Follow the lit seam into the flower. Distance is in chapter intervals.
+export function silkShot(distance: number) {
+  const follow = arc(distance, 3, 3.53, 4.06);
+  const contact = smooth(3.12, 3.46, distance);
+  const turn = smooth(3.22, 3.58, distance);
+  const bank = follow * (1 - 1.55 * turn);
+  return { follow, contact, bank };
+}
+
 export function cameraAt(distance: number) {
   const end = path.length - 1;
   const i = Math.min(end - 1, Math.floor(distance));
@@ -29,17 +38,18 @@ export function cameraAt(distance: number) {
   const approach = smooth(.05,.88,distance)*(1-smooth(1.12,1.74,distance));
   const equinox = smooth(1.16,1.88,distance)*(1-smooth(2.08,2.72,distance));
   const sleeve = arc(distance,2,2.66,3.3);
+  const { follow, bank } = silkShot(distance);
   const field = arc(distance,4.2,4.8,5.52);
   const dive = arc(distance,5.02,5.74,6.6);
   const glide = arc(distance,6,6.46,7.15);
   return {
-    scale: scale + .16*approach + .32*sleeve,
-    x: x - 5*approach + 5*equinox + 3*sleeve,
-    y: y + 3*approach - 8*sleeve,
-    roll: roll - 2*approach + 9*sleeve,
-    zoom: zoom + .13*approach + .21*field + .5*dive + .22*glide,
-    pan: pan - 2*approach - 6*field + 6*dive - 5*glide,
-    tilt: tilt + equinox - 5*field - 11*dive + 5*glide,
+    scale: scale + .16*approach + .32*sleeve + .27*follow,
+    x: x - 5*approach + 5*equinox + 3*sleeve - 8*follow,
+    y: y + 3*approach - 8*sleeve + 5*bank,
+    roll: roll - 2*approach + 9*sleeve - 6*bank,
+    zoom: zoom + .13*approach + .095*follow + .21*field + .5*dive + .22*glide,
+    pan: pan - 2*approach - 2*follow - 6*field + 6*dive - 5*glide,
+    tilt: tilt + equinox + 1.5*bank - 5*field - 11*dive + 5*glide,
     angle, approach, equinox, glide,
   };
 }
