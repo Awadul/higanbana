@@ -57,6 +57,7 @@ export default function JourneyMotion() {
     const portrait = world.querySelector<HTMLElement>(".portrait")!;
     const figure = world.querySelector<HTMLElement>(".homecoming")!;
     const valley = world.querySelector<HTMLElement>(".valley")!;
+    const fog = world.querySelector<HTMLElement>(".fog")!;
     const sun = world.querySelector<HTMLElement>(".sun")!;
     const dial = world.querySelector<HTMLElement>(".dial")!;
     const media = gsap.matchMedia();
@@ -108,7 +109,7 @@ export default function JourneyMotion() {
         lenis.on("scroll",()=>ScrollTrigger.update());
       }
       const dialog = menu.current!;
-      const trigger = main.querySelector<HTMLButtonElement>(".chapters")!;
+      const trigger = main.querySelector<HTMLButtonElement>("header .chapters")!;
       const closeButton = dialog.querySelector("button")!;
       let pending: HTMLElement | null = null;
       function restart() {
@@ -178,6 +179,12 @@ export default function JourneyMotion() {
       }
       // A single playhead lets Escape reverse even a partially opened panel.
       const drawer = gsap.timeline({paused:true,onReverseComplete:finishClose})
+        .fromTo(trigger,{opacity:1},{opacity:0,duration:.12},0)
+        .fromTo(closeButton,{opacity:0},{opacity:1,duration:.12},0)
+        .fromTo(closeButton.querySelector("b"),{opacity:0,y:5},{opacity:1,y:0,duration:.24,ease:"power2.out"},.14)
+        .fromTo(closeButton.querySelectorAll("i"),
+          {y:i=>i ? 4 : -4,rotation:0},
+          {y:0,rotation:i=>i ? -45 : 45,duration:.34,ease:"power2.inOut"},.09)
         .fromTo(dialog.querySelector(".scrim"),{opacity:0},{opacity:1,duration:.52,ease:"sine.inOut"},0)
         .fromTo(dialog.querySelector(".chapter-panel"),{xPercent:101},{xPercent:0,duration:.58,ease:"power2.inOut"},0)
         .fromTo(dialog.querySelector(".dialog-clock"),{rotate:-28},{rotate:0,duration:.56,ease:"power2.out"},.1)
@@ -281,6 +288,11 @@ export default function JourneyMotion() {
         if (chapter !== active) { setCurrent(chapter); active = chapter; }
         if (reduced) return;
         const {scale,x,y,roll,zoom,pan,tilt,angle,approach,equinox} = cameraAt(p);
+        // Separate the moving mist from the distant terrain. These offsets
+        // taper away at the opening and closing clock frames.
+        const depth = smooth(.1,1.8,p)*(1-smooth(6.9,8,p));
+        fog.style.translate = (pan*1.35*depth)+"% "+((tilt+5)*.8*depth)+"%";
+        fog.style.opacity = String(.24+.19*arc(p,3.2,4,4.95)+.24*arc(p,5.25,6.42,7.3));
         const phase = p - Math.floor(p);
         const pass = smooth(.14,.48,Math.min(phase,1-phase));
         const dark = smooth(2.31,2.67,p)*(1-smooth(5.31,5.67,p));
@@ -400,6 +412,7 @@ export default function JourneyMotion() {
         main.style.removeProperty("--dark");
         main.style.removeProperty("--pass");
         figure.style.transform = figure.style.opacity = "";
+        fog.style.translate = fog.style.opacity = "";
         portrait.style.transform = valley.style.transform = "";
         sun.style.removeProperty("--sun-x");
         sun.style.removeProperty("--sun-y");
@@ -475,17 +488,21 @@ export default function JourneyMotion() {
     </div>
     <dialog ref={menu} aria-label="Chapters">
       <div className="scrim"/>
+      <button className="chapters chapters-close" aria-label="Close chapters">
+        <b>Close</b><span aria-hidden="true"><i/><i/></span>
+      </button>
       <div className="chapter-panel">
-        <button aria-label="Close chapters">×</button>
-        <nav>
-          <svg className="dialog-clock" viewBox="-100 -100 200 200" stroke="currentColor" fill="none" aria-hidden="true">
-            <circle r="98" strokeWidth=".5"/><circle r="92" strokeDasharray=".6 4.217" strokeWidth="5"/>
-            <circle r="73" strokeWidth=".35"/><path d="M-59 31L0 0V-90"/><circle r="2" fill="currentColor"/>
-          </svg>
-          {chapters.map(([id,title],i)=><a key={id} href={"#"+id} aria-current={current===i?"step":undefined}>
-            <small>{number(i)}</small>{title}
-          </a>)}
-        </nav>
+        <div className="chapter-list">
+          <nav>
+            <svg className="dialog-clock" viewBox="-100 -100 200 200" stroke="currentColor" fill="none" aria-hidden="true">
+              <circle r="98" strokeWidth=".5"/><circle r="92" strokeDasharray=".6 4.217" strokeWidth="5"/>
+              <circle r="73" strokeWidth=".35"/><path d="M-59 31L0 0V-90"/><circle r="2" fill="currentColor"/>
+            </svg>
+            {chapters.map(([id,title],i)=><a key={id} href={"#"+id} aria-current={current===i?"step":undefined}>
+              <small>{number(i)}</small>{title}
+            </a>)}
+          </nav>
+        </div>
       </div>
     </dialog>
   </>;

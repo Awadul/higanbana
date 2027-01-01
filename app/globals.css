@@ -96,14 +96,30 @@ dialog::backdrop { background:transparent }
 .scrim { position:absolute; inset:0; pointer-events:none; background:#0c0a08a6; backdrop-filter:blur(6px) }
 .chapter-panel {
   position:absolute; inset:0 0 0 auto; width:min(91vw,570px); display:flex; flex-direction:column;
-  overflow:auto; overscroll-behavior:contain;
+  padding-top:calc(var(--edge) + 56px);
   background:radial-gradient(circle at 120% 55%,#c9ac9860,transparent 58%),var(--paper);
 }
-dialog nav { position:relative; margin-block:auto; padding:64px 9% 36px; overflow:clip; flex-shrink:0 }
-dialog button { position: absolute; z-index:1; right: 12px; top: max(8px,env(safe-area-inset-top)); font: 34px var(--serif); width: 48px; height: 48px }
+.chapter-list { display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; flex:1 }
+dialog nav { position:relative; margin-block:auto; padding:0 9% 36px; overflow:clip; flex-shrink:0 }
+.chapters-close {
+  position:absolute; z-index:1; right:var(--gutter); top:var(--edge);
+  color:var(--ink);
+}
+.chapters-close b { font:inherit; letter-spacing:inherit }
+.chapters-close span { position:relative; border:none }
+.chapters-close i {
+  position:absolute; top:calc(50% - .75px); left:0; width:100%; height:1.5px;
+  background:currentColor; transform-origin:center;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .chapters-close { transition:color .2s }
+  .chapters-close span { transition:transform .24s ease-out }
+}
+.chapters-close:hover span { transform:scale(.88) }
+.chapters-close:active span { transform:scale(.78) }
 dialog a { display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #1b19192b; font: clamp(35px,4vw,60px)/1.55 var(--serif) }
 dialog small { font: 600 12px "Manrope Variable", sans-serif; letter-spacing: .08em }
-dialog a:is(:hover,[aria-current]), dialog button:hover { color: var(--red) }
+dialog a:is(:hover,[aria-current]), dialog .chapters-close:hover { color:#a42119 }
 html:has(dialog[open]) { overflow: hidden }
 @media (min-aspect-ratio: 19/10) {
   .portrait { top: -8vw }

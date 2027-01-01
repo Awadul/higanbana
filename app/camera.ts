@@ -36,11 +36,12 @@ export function riverShot(distance: number) {
 
 // Pull away fastest near the bloom, then settle above the ridge.
 export function fieldShot(distance: number) {
-  const pull = smooth(4, 4.93, distance);
+  // Move at a steadier apparent speed as the lens leaves the macro shot.
+  const pull = smooth(4, 5, distance);
   const lift = arc(distance, 4, 4.41, 4.87);
   const wide = 1 - riverShot(distance).clear;
   const lens = .32;
-  const zoom = 1 / (1 + (1/lens - 1) * pull * wide);
+  const zoom = Math.pow(lens, pull * wide);
   return { pull, lift, wide, lens, zoom };
 }
 
@@ -51,8 +52,8 @@ export function cameraAt(distance: number) {
   const a = path[Math.max(0,i-1)], b = path[i];
   const c = path[i+1], d = path[Math.min(end,i+2)];
   const [scale,x,y,roll,zoom,pan,tilt,angle] = b.map((v,k) => {
-    const m = (c[k] - a[k]) * .5;
-    const n = (d[k] - v) * .5;
+    const m = i === 0 ? 0 : (c[k] - a[k]) * .5;
+    const n = i === end-1 ? 0 : (d[k] - v) * .5;
     return v + m*t + t*t*(3*(c[k]-v) - 2*m - n + t*(2*(v-c[k])+m+n));
   });
   // Fly in toward the pin, arc out into the light, then bank into the sleeve.
@@ -68,8 +69,8 @@ export function cameraAt(distance: number) {
     x: x - 5*approach + 5*equinox + 3*sleeve - 8*follow,
     y: y + 3*approach - 8*sleeve + 5*bank,
     roll: roll - 2*approach + 9*sleeve - 6*bank,
-    zoom: zoom + .34*arc(distance,7,7.53,8) + .13*approach + .095*follow - .036*lift + .5*dive + .64*glide,
-    pan: pan - 2*approach - 2*follow - 2.4*lift + 4*dive + 5*sweep - 6*glide + 4*turn,
+    zoom: zoom + .34*arc(distance,7,7.53,8) + .13*approach + .095*follow - .036*lift + .5*dive + .46*glide,
+    pan: pan - 2*approach - 2*follow - 2.4*lift + 4*dive + 3.6*sweep - 5*glide + 2.4*turn,
     tilt: tilt + equinox + 1.5*bank + 2*lift + 4*gust - 11*dive + 8*glide,
     angle, approach, equinox, glide,
   };
@@ -98,7 +99,7 @@ export function crossingShot(distance:number) {
 export function waterPoint(chapter:number, narrow:boolean) {
   const { travel, close, turn } = crossingShot(chapter);
   return {
-    x: (narrow ? .67-.05*travel : .69-.015*travel) - .15*close + .047*turn,
-    y: narrow ? .425+.002*travel+.059*close-.036*turn : .62+.052*travel-.086*close-.047*turn,
+    x: (narrow ? .67-.05*travel : .69-.015*travel) - .15*close + .026*turn,
+    y: narrow ? .425+.002*travel+.059*close-.022*turn : .62+.052*travel-.086*close-.028*turn,
   };
 }

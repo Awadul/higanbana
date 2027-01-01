@@ -188,9 +188,14 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     veil.animate(time, p, width, narrow, rewind);
     passage.animate(time, p, width, gust);
     const fieldView = retreat * (1 - river);
+    const crossing = crossingShot(distance);
+    // Let the near hem overtake the distant bank, with both ends of the
+    // loop at rest. The tracked petal stays in its own coordinate system.
+    const slide = .045 * shot.lift - .062 * crossing.turn + .035 * Math.sin(Math.PI * gather);
+    silk.mesh.position.x = width * slide;
+    veil.mesh.position.x = width * slide * .54;
     silk.mesh.position.y = -2.45 * fieldView;
     veil.mesh.position.y = -3.15 * fieldView;
-    field.animate(time, p, width, narrow, shot);
     leaves.animate(time, p, width, narrow, rewind);
 
     const sunset = smoothstep(p,.145,.236)*(1-smoothstep(p,.26,.35));
@@ -268,7 +273,6 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
     // Bank along the hem, then bring the point of contact toward frame centre.
     // Zoom around the moving subject so the push never crops the bud.
     const { gust: updraft, sweep: crosswind } = riverShot(distance);
-    const crossing = crossingShot(distance);
     const zoom = (1 + .78*crossing.close) * shot.zoom * (1 + (narrow ? .24 : .34) * follow + .15 * updraft);
     const aimX = lerp(veil.bend.x, veil.bud.x, contact);
     const aimY = lerp(veil.bend.y, veil.bud.y, contact);
@@ -301,10 +305,29 @@ function createScene(host: HTMLDivElement, paused: { current: boolean }) {
       foreground.position.set(0,0,0);
       foreground.scale.setScalar(1);
     }
+    const clothScale = 1-.06*(1-shot.zoom)*fieldView;
+    silk.mesh.scale.setScalar(clothScale);
+    veil.mesh.scale.setScalar(clothScale);
+    silk.mesh.position.x -= .08*camera.position.x*shot.zoom*fieldView;
+    veil.mesh.position.x -= .045*camera.position.x*shot.zoom*fieldView;
+    // The opening stem has already passed behind the lens. Reuse its rig
+    // as a close bank flower, passing the frame edge on the way to the water.
+    if (distance > 4.25 && distance < 5.62) {
+      const enter = smoothstep(distance,4.25,4.96);
+      const exit = smoothstep(distance,5,5.62);
+      const x = .5 + (narrow ? .48 : .22)*(1-enter) - (narrow ? .035 : .055)*enter + .24*exit;
+      const y = (narrow ? -.72 : -4.58) - 3.8*(1-enter) - 4.5*exit;
+      opening.group.visible = true;
+      opening.group.position.set(camera.position.x+x*width/shot.zoom,camera.position.y+y/shot.zoom,6);
+      opening.group.scale.setScalar((narrow ? .52 : 1.06)*(1+.4*exit)/shot.zoom
+        * smoothstep(enter,0,.32) * (1-smoothstep(exit,.72,1)));
+      opening.animate(.87,time,-1.25+.29*enter);
+    }
     // Follow the crosswind, then level out above the water before contact.
     camera.rotation.z += .074 * crosswind;
     camera.position.x += (.044 * updraft + .04 * crosswind)*width/shot.zoom;
     camera.position.y += (narrow ? .68 : .36)*updraft/shot.zoom;
+    field.animate(time, width, narrow, shot, camera, zoom);
     // Let the stalk disappear into the bank as the camera rises.
     bud.stem.scale.y = 1 - (narrow ? .94 : .62) * fieldView;
     bud.group.localToWorld(launch.set(.36,.44,.28));

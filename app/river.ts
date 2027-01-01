@@ -52,7 +52,8 @@ export function makeRiver(image: HTMLImageElement) {
         float depth = screen.y - level - bank;
         if (depth < 0.) discard;
         vec2 p = (screen-centre)*vec2(aspect,1.);
-        float flow = screen.y - travel*.64;
+        // Foreshorten distant ripples and let the near water flow faster.
+        float flow = depth*(1.12-.38*depth) + level - travel*(.48+.18*depth);
         float chop = sin(flow*271.+clock*1.6+sin(screen.x*16.))
                    + .46*sin(screen.y*603.-clock*2.1+screen.x*33.)
                    + .24*sin(flow*960.+screen.x*64.+clock);
@@ -90,6 +91,7 @@ export function makeRiver(image: HTMLImageElement) {
         float light = wave*(.25+.75*abs(facing))*(.74+.26*chop);
         water *= 1.-.54*max(0.,-light);
         water += vec3(1.,.93,.84)*max(0.,light)*.34;
+        water *= 1.-.24*smoothstep(.04,.48,depth);
         water += vec3(.8,.68,.5)*pow(max(0.,chop*.57),8.)*.07;
         // A broken red reflection closes up under the petal at contact.
         vec2 shadow = vec2(p.x+.009*chop,p.y-.022*petalSize-.065*(1.-approach)+.006*chop+.014*wave);
